@@ -1,0 +1,803 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Icon } from "@/components/ui/Icon";
+import { cn } from "@/lib/cn";
+import {
+  UPLOADS_INDEX_URL,
+  MODELS_INDEX_URL,
+  uploadKey,
+  modelKey,
+  type UploadsIndex,
+  type ModelsIndex,
+} from "@/lib/uploads";
+import type { Inquiry, InquiryStatus } from "@/lib/inquiries";
+import { invalidateUploadsIndex } from "@/components/product/ProductImage";
+
+export interface AdminModel {
+  brandId: string;
+  brandName: string;
+  slug: string;
+  name: string;
+  colors: { id: string; name: string; hex: string }[];
+  angles: { id: string; label: string }[];
+}
+
+export interface AdminStrings {
+  title: string;
+  subtitle: string;
+  howto: string;
+  registered: string;
+  placeholderActive: string;
+  uploadCta: string;
+  tokenLabel: string;
+  tokenHint: string;
+  insecureToken: string;
+  selectColor: string;
+  uploading: string;
+  uploadSuccess: string;
+  uploadError: string;
+  authError: string;
+  remove: string;
+  removedPhoto: string;
+  chooseFile: string;
+  model3dTitle: string;
+  model3dAuthentic: string;
+  model3dGeneric: string;
+  model3dNone: string;
+  upload3dCta: string;
+  model3dHint: string;
+  model3dUploaded: string;
+  model3dRemoved: string;
+  comingSoon: string;
+  inquiriesTitle: string;
+  inquiriesHint: string;
+  noInquiries: string;
+  refresh: string;
+  cashTab: string;
+  installmentTab: string;
+  statusNew: string;
+  statusContacted: string;
+  markContacted: string;
+  markNew: string;
+  deleteLead: string;
+  confirmDelete: string;
+  exportCsv: string;
+  statusUpdated: string;
+  leadDeleted: string;
+  actionError: string;
+}
+
+const TOKEN_STORAGE_KEY = "alekhlas_admin_token";
+
+type Toast = { kind: "ok" | "err"; text: string } | null;
+
+export function AdminDashboard({
+  models,
+  has3d,
+  modelNames,
+  branchNames,
+  locale,
+  t,
+}: {
+  models: AdminModel[];
+  has3d: Record<string, boolean>;
+  modelNames: Record<string, string>;
+  branchNames: Record<string, string>;
+  locale: string;
+  t: AdminStrings;
+}) {
+  const [token, setToken] = useState("");
+  const [index, setIndex] = useState<UploadsIndex>({});
+  const [modelIndex, setModelIndex] = useState<ModelsIndex>({});
+  const [bust, setBust] = useState<Record<string, number>>({});
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [busyModelKey, setBusyModelKey] = useState<string | null>(null);
+  const [toast, setToast] = useState<Toast>(null);
+  const [inquiries, setInquiries] = useState<Inquiry[] | null>(null);
+  const [loadingInq, setLoadingInq] = useState(false);
+  const [busyInq, setBusyInq] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(TOKEN_STORAGE_KEY);
+      if (saved) setToken(saved);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const refreshIndex = useCallback(async () => {
+    try {
+      const res = await fetch(`${UPLOADS_INDEX_URL}?t=${Date.now()}`, { cache: "no-store" });
+      setIndex(res.ok ? ((await res.json()) as UploadsIndex) : {});
+    } catch {
+      setIndex({});
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshIndex();
+  }, [refreshIndex]);
+
+  const refreshModels = useCallback(async () => {
+    try {
+      const res = await fetch(`${MODELS_INDEX_URL}?t=${Date.now()}`, { cache: "no-store" });
+      setModelIndex(res.ok ? ((await res.json()) as ModelsIndex) : {});
+    } catch {
+      setModelIndex({});
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshModels();
+  }, [refreshModels]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(null), 3200);
+    return () => window.clearTimeout(id);
+  }, [toast]);
+
+  const saveToken = (value: string) => {
+    setToken(value);
+    try {
+      localStorage.setItem(TOKEN_STORAGE_KEY, value);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const loadInquiries = useCallback(async () => {
+    if (!token) {
+      setInquiries(null);
+      return;
+    }
+    setLoadingInq(true);
+    try {
+      const res = await fetch("/api/admin/inquiries", {
+        headers: { "x-admin-token": token },
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        setInquiries(null);
+        if (res.status === 401) setToast({ kind: "err", text: t.authError });
+        return;
+      }
+      const data = (await res.json()) as { ok?: boolean; inquiries?: Inquiry[] };
+      setInquiries(data.inquiries ?? []);
+    } catch {
+      setInquiries(null);
+    } finally {
+      setLoadingInq(false);
+    }
+  }, [token, t]);
+
+  useEffect(() => {
+    void loadInquiries();
+  }, [loadInquiries]);
+
+  const setLeadStatus = useCallback(
+    async (id: string, status: InquiryStatus) => {
+      if (!token) return;
+      setBusyInq(id);
+      try {
+        const res = await fetch("/api/admin/inquiries", {
+          method: "PATCH",
+          headers: { "x-admin-token": token, "Content-Type": "application/json" },
+          body: JSON.stringify({ id, status }),
+        });
+        if (!res.ok) {
+          setToast({ kind: "err", text: res.status === 401 ? t.authError : t.actionError });
+          return;
+        }
+        setInquiries((prev) => (prev ? prev.map((q) => (q.id === id ? { ...q, status } : q)) : prev));
+        setToast({ kind: "ok", text: t.statusUpdated });
+      } catch {
+        setToast({ kind: "err", text: t.actionError });
+      } finally {
+        setBusyInq(null);
+      }
+    },
+    [token, t],
+  );
+
+  const removeLead = useCallback(
+    async (id: string) => {
+      if (!token) return;
+      if (!window.confirm(t.confirmDelete)) return;
+      setBusyInq(id);
+      try {
+        const res = await fetch(`/api/admin/inquiries?id=${encodeURIComponent(id)}`, {
+          method: "DELETE",
+          headers: { "x-admin-token": token },
+        });
+        if (!res.ok) {
+          setToast({ kind: "err", text: res.status === 401 ? t.authError : t.actionError });
+          return;
+        }
+        setInquiries((prev) => (prev ? prev.filter((q) => q.id !== id) : prev));
+        setToast({ kind: "ok", text: t.leadDeleted });
+      } catch {
+        setToast({ kind: "err", text: t.actionError });
+      } finally {
+        setBusyInq(null);
+      }
+    },
+    [token, t],
+  );
+
+  const exportCsv = useCallback(async () => {
+    if (!token) return;
+    try {
+      const res = await fetch("/api/admin/inquiries/export", {
+        headers: { "x-admin-token": token },
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        setToast({ kind: "err", text: res.status === 401 ? t.authError : t.actionError });
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `alekhlas-leads-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setToast({ kind: "err", text: t.actionError });
+    }
+  }, [token, t]);
+
+  const upload = useCallback(
+    async (m: AdminModel, colorId: string, angleId: string, file: File) => {
+      const key = uploadKey(m.brandId, m.slug, colorId, angleId);
+      setBusyKey(key);
+      try {
+        const fd = new FormData();
+        fd.set("brandId", m.brandId);
+        fd.set("modelSlug", m.slug);
+        fd.set("colorId", colorId);
+        fd.set("angleId", angleId);
+        fd.set("file", file);
+        const res = await fetch("/api/admin/upload", {
+          method: "POST",
+          headers: { "x-admin-token": token },
+          body: fd,
+        });
+        const data = (await res.json().catch(() => ({}))) as { ok?: boolean; path?: string; error?: string };
+        if (!res.ok || !data.ok) {
+          setToast({ kind: "err", text: res.status === 401 ? t.authError : data.error || t.uploadError });
+          return;
+        }
+        setIndex((prev) => ({ ...prev, [key]: data.path as string }));
+        setBust((prev) => ({ ...prev, [key]: Date.now() }));
+        invalidateUploadsIndex();
+        setToast({ kind: "ok", text: t.uploadSuccess });
+      } catch {
+        setToast({ kind: "err", text: t.uploadError });
+      } finally {
+        setBusyKey(null);
+      }
+    },
+    [token, t],
+  );
+
+  const remove = useCallback(
+    async (m: AdminModel, colorId: string, angleId: string) => {
+      const key = uploadKey(m.brandId, m.slug, colorId, angleId);
+      setBusyKey(key);
+      try {
+        const qs = new URLSearchParams({ brandId: m.brandId, modelSlug: m.slug, colorId, angleId });
+        const res = await fetch(`/api/admin/upload?${qs.toString()}`, {
+          method: "DELETE",
+          headers: { "x-admin-token": token },
+        });
+        const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+        if (!res.ok || !data.ok) {
+          setToast({ kind: "err", text: res.status === 401 ? t.authError : data.error || t.uploadError });
+          return;
+        }
+        setIndex((prev) => {
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
+        invalidateUploadsIndex();
+        setToast({ kind: "ok", text: t.removedPhoto });
+      } catch {
+        setToast({ kind: "err", text: t.uploadError });
+      } finally {
+        setBusyKey(null);
+      }
+    },
+    [token, t],
+  );
+
+  const uploadModel = useCallback(
+    async (m: AdminModel, file: File) => {
+      const key = modelKey(m.brandId, m.slug);
+      setBusyModelKey(key);
+      try {
+        const fd = new FormData();
+        fd.set("brandId", m.brandId);
+        fd.set("modelSlug", m.slug);
+        fd.set("file", file);
+        const res = await fetch("/api/admin/model", {
+          method: "POST",
+          headers: { "x-admin-token": token },
+          body: fd,
+        });
+        const data = (await res.json().catch(() => ({}))) as { ok?: boolean; path?: string; error?: string };
+        if (!res.ok || !data.ok) {
+          setToast({ kind: "err", text: res.status === 401 ? t.authError : data.error || t.uploadError });
+          return;
+        }
+        setModelIndex((prev) => ({ ...prev, [key]: data.path as string }));
+        setToast({ kind: "ok", text: t.model3dUploaded });
+      } catch {
+        setToast({ kind: "err", text: t.uploadError });
+      } finally {
+        setBusyModelKey(null);
+      }
+    },
+    [token, t],
+  );
+
+  const removeModel = useCallback(
+    async (m: AdminModel) => {
+      const key = modelKey(m.brandId, m.slug);
+      setBusyModelKey(key);
+      try {
+        const qs = new URLSearchParams({ brandId: m.brandId, modelSlug: m.slug });
+        const res = await fetch(`/api/admin/model?${qs.toString()}`, {
+          method: "DELETE",
+          headers: { "x-admin-token": token },
+        });
+        const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+        if (!res.ok || !data.ok) {
+          setToast({ kind: "err", text: res.status === 401 ? t.authError : data.error || t.uploadError });
+          return;
+        }
+        setModelIndex((prev) => {
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
+        setToast({ kind: "ok", text: t.model3dRemoved });
+      } catch {
+        setToast({ kind: "err", text: t.uploadError });
+      } finally {
+        setBusyModelKey(null);
+      }
+    },
+    [token, t],
+  );
+
+  const uploadedCount = useMemo(() => Object.keys(index).length, [index]);
+
+  return (
+    <div className="bg-surface py-section-sm">
+      <div className="mx-auto flex max-w-7xl flex-col gap-gutter-xl px-page-margin-mobile sm:px-page-margin-desktop">
+        <header className="flex flex-col gap-gutter-sm">
+          <span className="inline-flex items-center gap-gutter-sm font-label text-label-md uppercase text-primary">
+            <Icon name="Upload" className="h-4 w-4" /> {t.howto}
+          </span>
+          <h1 className="font-headline text-headline-lg uppercase text-on-surface">{t.title}</h1>
+          <p className="max-w-3xl font-body text-body-md text-on-surface-variant">{t.subtitle}</p>
+          <p className="font-label text-label-sm text-on-surface-variant">
+            {uploadedCount} · {t.registered}
+          </p>
+        </header>
+
+        {/* Admin token gate */}
+        <div className="flex flex-col gap-gutter-sm rounded-md border border-outline-variant bg-surface-container p-gutter-lg">
+          <label htmlFor="admin-token" className="font-label text-label-md text-on-surface">
+            {t.tokenLabel}
+          </label>
+          <input
+            id="admin-token"
+            type="password"
+            value={token}
+            onChange={(e) => saveToken(e.target.value)}
+            autoComplete="off"
+            className="max-w-md rounded border border-outline-variant bg-surface px-gutter-md py-2 font-body text-body-md text-on-surface outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/40"
+            placeholder="ADMIN_TOKEN"
+          />
+          <p className="font-body text-body-sm text-on-surface-variant">{t.tokenHint}</p>
+        </div>
+
+        {/* Customer inquiries (leads) */}
+        <div className="flex flex-col gap-gutter-md rounded-md border border-outline-variant bg-surface-container p-gutter-lg">
+          <div className="flex items-center justify-between gap-gutter-sm">
+            <h2 className="font-title text-title-md text-on-surface">
+              {t.inquiriesTitle}
+              {inquiries ? ` · ${inquiries.length}` : ""}
+            </h2>
+            <div className="flex items-center gap-gutter-xs">
+              <button
+                type="button"
+                onClick={() => void exportCsv()}
+                disabled={!token || !inquiries || inquiries.length === 0}
+                className="inline-flex items-center gap-1 rounded border border-outline-variant px-2 py-1 font-label text-label-sm text-on-surface-variant hover:border-primary disabled:opacity-50"
+              >
+                <Icon name="Download" className="h-3.5 w-3.5" />
+                {t.exportCsv}
+              </button>
+              <button
+                type="button"
+                onClick={() => void loadInquiries()}
+                disabled={!token || loadingInq}
+                className="inline-flex items-center gap-1 rounded border border-outline-variant px-2 py-1 font-label text-label-sm text-on-surface-variant hover:border-primary disabled:opacity-50"
+              >
+                <Icon name="RotateCw" className="h-3.5 w-3.5" />
+                {t.refresh}
+              </button>
+            </div>
+          </div>
+
+          {!token ? (
+            <p className="font-body text-body-sm text-on-surface-variant">{t.inquiriesHint}</p>
+          ) : inquiries && inquiries.length === 0 ? (
+            <p className="font-body text-body-sm text-on-surface-variant">{t.noInquiries}</p>
+          ) : (
+            <ul className="flex flex-col gap-gutter-xs">
+              {(inquiries ?? []).map((q) => (
+                <li
+                  key={q.id}
+                  className="flex flex-col gap-1 rounded border border-outline-variant bg-surface px-gutter-md py-gutter-sm"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+                    <span className="flex items-center gap-gutter-xs">
+                      <span className="font-title text-body-md text-on-surface">{q.name}</span>
+                      <span
+                        className={cn(
+                          "inline-flex items-center rounded-sm px-1.5 py-0.5 font-label text-label-sm",
+                          q.status === "contacted"
+                            ? "bg-success-container text-on-success-container"
+                            : "bg-warning-container text-on-warning-container",
+                        )}
+                      >
+                        {q.status === "contacted" ? t.statusContacted : t.statusNew}
+                      </span>
+                    </span>
+                    <a href={`tel:${q.phone}`} dir="ltr" className="font-mono text-body-sm text-primary hover:underline">
+                      {q.phone}
+                    </a>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-gutter-md gap-y-1 font-body text-body-sm text-on-surface-variant">
+                    <span className="inline-flex items-center gap-1">
+                      <Icon name="Bike" className="h-3.5 w-3.5" />
+                      {modelNames[q.model] ?? q.model}
+                    </span>
+                    {q.branch && (
+                      <span className="inline-flex items-center gap-1">
+                        <Icon name="MapPin" className="h-3.5 w-3.5" />
+                        {branchNames[q.branch] ?? q.branch}
+                      </span>
+                    )}
+                    <span className="inline-flex items-center gap-1">
+                      <Icon name="CreditCard" className="h-3.5 w-3.5" />
+                      {q.tab === "cash" ? t.cashTab : t.installmentTab}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-outline">
+                      <Icon name="Clock" className="h-3.5 w-3.5" />
+                      {new Date(q.createdAt).toLocaleString(locale === "ar" ? "ar-EG" : "en-GB")}
+                    </span>
+                  </div>
+                  {q.message && (
+                    <p className="font-body text-body-sm text-on-surface">{q.message}</p>
+                  )}
+                  <div className="mt-1 flex items-center gap-gutter-xs">
+                    <button
+                      type="button"
+                      onClick={() => void setLeadStatus(q.id, q.status === "contacted" ? "new" : "contacted")}
+                      disabled={busyInq === q.id}
+                      className="inline-flex items-center gap-1 rounded border border-outline-variant px-2 py-1 font-label text-label-sm text-on-surface-variant hover:border-primary disabled:opacity-50"
+                    >
+                      <Icon name={q.status === "contacted" ? "RotateCw" : "Check"} className="h-3.5 w-3.5" />
+                      {q.status === "contacted" ? t.markNew : t.markContacted}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void removeLead(q.id)}
+                      disabled={busyInq === q.id}
+                      className="inline-flex items-center gap-1 rounded border border-outline-variant px-2 py-1 font-label text-label-sm text-on-surface-variant hover:border-warning disabled:opacity-50"
+                    >
+                      <Icon name="Trash" className="h-3.5 w-3.5" />
+                      {t.deleteLead}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {/* Model media matrix */}
+        <div className="grid grid-cols-1 gap-gutter-lg md:grid-cols-2">
+          {models.map((m) => (
+            <ModelCard
+              key={`${m.brandId}/${m.slug}`}
+              model={m}
+              index={index}
+              bust={bust}
+              busyKey={busyKey}
+              tokenPresent={token.length > 0}
+              has3d={Boolean(has3d[`${m.brandId}/${m.slug}`])}
+              modelRegistered={Boolean(modelIndex[modelKey(m.brandId, m.slug)])}
+              modelBusy={busyModelKey === modelKey(m.brandId, m.slug)}
+              t={t}
+              onUpload={upload}
+              onRemove={remove}
+              onUploadModel={uploadModel}
+              onRemoveModel={removeModel}
+            />
+          ))}
+        </div>
+      </div>
+
+      {toast && (
+        <div
+          role="status"
+          className={cn(
+            "fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-md px-gutter-lg py-3 font-label text-label-md shadow-lg",
+            toast.kind === "ok"
+              ? "bg-success-container text-on-success-container"
+              : "bg-warning-container text-on-warning-container",
+          )}
+        >
+          {toast.text}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ModelCard({
+  model: m,
+  index,
+  bust,
+  busyKey,
+  tokenPresent,
+  has3d,
+  modelRegistered,
+  modelBusy,
+  t,
+  onUpload,
+  onRemove,
+  onUploadModel,
+  onRemoveModel,
+}: {
+  model: AdminModel;
+  index: UploadsIndex;
+  bust: Record<string, number>;
+  busyKey: string | null;
+  tokenPresent: boolean;
+  has3d: boolean;
+  modelRegistered: boolean;
+  modelBusy: boolean;
+  t: AdminStrings;
+  onUpload: (m: AdminModel, colorId: string, angleId: string, file: File) => void;
+  onRemove: (m: AdminModel, colorId: string, angleId: string) => void;
+  onUploadModel: (m: AdminModel, file: File) => void;
+  onRemoveModel: (m: AdminModel) => void;
+}) {
+  const [colorId, setColorId] = useState(m.colors[0]?.id ?? "");
+  const glbInputRef = useRef<HTMLInputElement>(null);
+  const registered3d = modelRegistered || has3d;
+
+  return (
+    <div className="flex flex-col gap-gutter-md rounded-md border border-outline-variant bg-surface-container p-gutter-lg">
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="font-title text-title-md text-on-surface">{m.name}</h3>
+          <p className="font-body text-body-sm text-on-surface-variant">
+            {m.brandName} · {m.slug}
+          </p>
+        </div>
+        <code className="rounded bg-surface-container-low px-2 py-1 font-mono text-body-sm text-on-surface-variant">
+          {m.brandId}/{m.slug}
+        </code>
+      </div>
+
+      {/* Color selector */}
+      <div className="flex flex-col gap-gutter-xs">
+        <span className="font-label text-label-sm uppercase text-on-surface-variant">{t.selectColor}</span>
+        <div className="flex flex-wrap gap-gutter-xs">
+          {m.colors.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => setColorId(c.id)}
+              aria-pressed={colorId === c.id}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border px-2 py-1 font-label text-label-sm transition-colors",
+                colorId === c.id
+                  ? "border-primary bg-primary/10 text-on-surface"
+                  : "border-outline-variant text-on-surface-variant hover:border-primary/60",
+              )}
+            >
+              <span
+                className="h-3 w-3 rounded-full border border-outline-variant"
+                style={{ backgroundColor: c.hex }}
+              />
+              {c.name}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Angle upload slots for the selected color */}
+      <ul className="flex flex-col gap-gutter-xs">
+        {m.angles.map((a) => {
+          const key = uploadKey(m.brandId, m.slug, colorId, a.id);
+          const path = index[key];
+          const busy = busyKey === key;
+          return (
+            <AngleSlot
+              key={a.id}
+              label={a.label}
+              path={path}
+              bust={bust[key]}
+              busy={busy}
+              disabled={!tokenPresent}
+              t={t}
+              onPick={(file) => onUpload(m, colorId, a.id, file)}
+              onRemove={() => onRemove(m, colorId, a.id)}
+            />
+          );
+        })}
+      </ul>
+
+      {/* Interactive 3D model slot — authentic GLB upload (replaces the generic demo). */}
+      <div className="flex flex-col gap-gutter-xs rounded border border-outline-variant bg-surface px-gutter-md py-gutter-sm">
+        <div className="flex items-center justify-between gap-gutter-sm">
+          <span className="inline-flex items-center gap-1.5 font-body text-body-sm text-on-surface">
+            <Icon name="Box" className="h-3.5 w-3.5 text-primary" />
+            {t.model3dTitle}
+          </span>
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-sm px-2 py-0.5 font-label text-label-sm",
+              registered3d
+                ? "bg-success-container text-on-success-container"
+                : "bg-warning-container text-on-warning-container",
+            )}
+          >
+            <Icon name={registered3d ? "Check" : "Box"} className="h-3.5 w-3.5" />
+            {registered3d ? t.model3dAuthentic : t.model3dGeneric}
+          </span>
+        </div>
+        <p className="font-body text-body-sm text-on-surface-variant">{t.model3dHint}</p>
+        <div className="flex items-center gap-gutter-sm">
+          <button
+            type="button"
+            onClick={() => glbInputRef.current?.click()}
+            disabled={modelBusy || !tokenPresent}
+            title={!tokenPresent ? t.tokenLabel : undefined}
+            className="inline-flex items-center gap-1 rounded border border-primary bg-primary/10 px-2 py-1 font-label text-label-sm text-primary hover:bg-primary/20 disabled:opacity-50"
+          >
+            <Icon name="Upload" className="h-3.5 w-3.5" />
+            {modelBusy ? t.uploading : t.upload3dCta}
+          </button>
+          {modelRegistered && (
+            <button
+              type="button"
+              onClick={() => onRemoveModel(m)}
+              disabled={modelBusy || !tokenPresent}
+              className="inline-flex items-center gap-1 rounded border border-outline-variant px-2 py-1 font-label text-label-sm text-on-surface-variant hover:border-warning disabled:opacity-50"
+            >
+              <Icon name="X" className="h-3.5 w-3.5" />
+              {t.remove}
+            </button>
+          )}
+          <input
+            ref={glbInputRef}
+            type="file"
+            accept=".glb,model/gltf-binary"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) onUploadModel(m, file);
+              e.target.value = "";
+            }}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AngleSlot({
+  label,
+  path,
+  bust,
+  busy,
+  disabled,
+  t,
+  onPick,
+  onRemove,
+}: {
+  label: string;
+  path?: string;
+  bust?: number;
+  busy: boolean;
+  disabled: boolean;
+  t: AdminStrings;
+  onPick: (file: File) => void;
+  onRemove: () => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const registered = Boolean(path);
+  const thumbSrc = path ? `${path}${bust ? `?v=${bust}` : ""}` : null;
+
+  return (
+    <li className="flex items-center justify-between gap-gutter-sm rounded border border-outline-variant bg-surface px-gutter-md py-2">
+      <span className="flex items-center gap-gutter-sm">
+        <span className="relative h-10 w-14 shrink-0 overflow-hidden rounded bg-surface-container-low">
+          {thumbSrc ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={thumbSrc} alt="" className="h-full w-full object-cover" />
+          ) : (
+            <span className="flex h-full w-full items-center justify-center">
+              <Icon name="ImageIcon" className="h-4 w-4 text-outline" />
+            </span>
+          )}
+        </span>
+        <span className="font-body text-body-sm text-on-surface">{label}</span>
+      </span>
+
+      <span className="flex items-center gap-gutter-sm">
+        <span
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-sm px-2 py-0.5 font-label text-label-sm",
+            registered
+              ? "bg-success-container text-on-success-container"
+              : "bg-warning-container text-on-warning-container",
+          )}
+        >
+          <Icon name={registered ? "Check" : "ImageIcon"} className="h-3.5 w-3.5" />
+          {registered ? t.registered : t.placeholderActive}
+        </span>
+
+        {registered && (
+          <button
+            type="button"
+            onClick={onRemove}
+            disabled={busy || disabled}
+            className="inline-flex items-center gap-1 rounded border border-outline-variant px-2 py-1 font-label text-label-sm text-on-surface-variant hover:border-warning disabled:opacity-50"
+          >
+            <Icon name="X" className="h-3.5 w-3.5" />
+            {t.remove}
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          disabled={busy || disabled}
+          title={disabled ? t.tokenLabel : undefined}
+          className="inline-flex items-center gap-1 rounded border border-primary bg-primary/10 px-2 py-1 font-label text-label-sm text-primary hover:bg-primary/20 disabled:opacity-50"
+        >
+          <Icon name="Upload" className="h-3.5 w-3.5" />
+          {busy ? t.uploading : registered ? t.uploadCta : t.chooseFile}
+        </button>
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/webp,image/jpeg,image/png,image/avif"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) onPick(file);
+            e.target.value = "";
+          }}
+        />
+      </span>
+    </li>
+  );
+}

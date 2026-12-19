@@ -1,0 +1,267 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-surface text-on-surface font-body antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Arabic RTL uses Cairo across the board */
+  html[dir="rtl"] body {
+    @apply font-arabic;
+  }
+
+  /* Mirror directional arrow icons in RTL */
+  html[dir="rtl"] [data-flip-rtl] {
+    transform: scaleX(-1);
+  }
+
+  :focus-visible {
+    outline: 2px solid #009fe3;
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  ::selection {
+    background: rgba(0, 159, 227, 0.22);
+    color: #071d49;
+  }
+}
+
+@layer components {
+  /* ---- Navigation underline (center-origin electric-blue) ---- */
+  .nav-link-anim {
+    position: relative;
+  }
+  .nav-link-anim::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -2px;
+    height: 2px;
+    background-color: #009fe3;
+    transform: scaleX(0);
+    transform-origin: center;
+    transition: transform 200ms ease-out;
+  }
+  .nav-link-anim:hover::after,
+  .nav-link-anim[data-active="true"]::after {
+    transform: scaleX(1);
+  }
+
+  /* ---- Product card lift + image zoom ---- */
+  .bike-card {
+    transition: transform 280ms cubic-bezier(0.2, 0, 0, 1),
+      box-shadow 280ms cubic-bezier(0.2, 0, 0, 1),
+      border-color 200ms ease-out;
+  }
+  .bike-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 28px -8px rgba(7, 29, 73, 0.14);
+  }
+  .bike-card .bike-card-img {
+    transition: transform 350ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  .bike-card:hover .bike-card-img {
+    transform: scale(1.04);
+  }
+
+  /* ---- Cinematic: radial electric-blue platform illumination (logo-inspired) ---- */
+  .platform-glow {
+    background: radial-gradient(
+      ellipse at center,
+      rgba(0, 159, 227, 0.26) 0%,
+      rgba(21, 86, 145, 0.1) 48%,
+      transparent 72%
+    );
+  }
+  .platform-glow-soft {
+    background: radial-gradient(
+      ellipse at center,
+      rgba(101, 213, 245, 0.2) 0%,
+      rgba(21, 86, 145, 0.06) 50%,
+      transparent 74%
+    );
+  }
+
+  /* ---- Cinematic: technical blueprint dot-grid ---- */
+  .blueprint-grid {
+    background-image: radial-gradient(
+      rgba(180, 197, 251, 0.14) 1px,
+      transparent 1px
+    );
+    background-size: 22px 22px;
+  }
+  .blueprint-grid-dark {
+    background-image: radial-gradient(
+      rgba(101, 213, 245, 0.1) 1px,
+      transparent 1px
+    );
+    background-size: 24px 24px;
+  }
+
+  /* ---- Cinematic: architectural tunnel scrim over background photography ---- */
+  .tunnel-scrim {
+    background:
+      linear-gradient(
+        to right,
+        rgba(7, 29, 73, 0.96) 0%,
+        rgba(7, 29, 73, 0.82) 45%,
+        rgba(21, 86, 145, 0.35) 100%
+      );
+  }
+  html[dir="rtl"] .tunnel-scrim {
+    background:
+      linear-gradient(
+        to left,
+        rgba(7, 29, 73, 0.96) 0%,
+        rgba(7, 29, 73, 0.82) 45%,
+        rgba(21, 86, 145, 0.35) 100%
+      );
+  }
+
+  /* ---- Cinematic: animated light beam sweep ---- */
+  .light-beam {
+    background: linear-gradient(
+      to right,
+      transparent 0%,
+      rgba(0, 159, 227, 0.22) 50%,
+      transparent 100%
+    );
+  }
+
+  /* ---- Cinematic: realistic floor reflection (mask gradient) ---- */
+  .floor-reflection {
+    -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.42), transparent 72%);
+    mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.42), transparent 72%);
+    transform: scaleY(-1);
+    filter: blur(1px);
+    opacity: 0.5;
+  }
+
+  /* ---- Metallic hairline divider ---- */
+  .metallic-hairline {
+    background: linear-gradient(
+      to right,
+      transparent,
+      rgba(101, 213, 245, 0.5),
+      transparent
+    );
+    height: 1px;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+  .text-pretty {
+    text-wrap: pretty;
+  }
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* ---- Range slider (brand-styled, cross-browser) ---- */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: #dee3ed;
+  outline: none;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: #155691;
+  border: 3px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(7, 29, 73, 0.3);
+  cursor: pointer;
+  transition: transform 150ms ease-out, background 150ms ease-out;
+}
+input[type="range"]::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+  background: #009fe3;
+}
+input[type="range"]::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: #155691;
+  border: 3px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(7, 29, 73, 0.3);
+  cursor: pointer;
+}
+
+/* Thin branded scrollbar */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #b4c5fb transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: #c2c7d1;
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+/* ---- Cinematic intro gate (first home load per session, no flash) ---- */
+html.intro-active,
+html.intro-active body {
+  background-color: #071d49; /* midnight-navy: avoids a light pre-paint flash */
+}
+html.intro-active body {
+  overflow: hidden; /* lock scroll during the intro, no scrollbars */
+}
+html.intro-active #site-shell {
+  opacity: 0; /* content hidden until the bike stops, then revealed via GSAP */
+}
+html:not(.intro-active) #intro-overlay {
+  display: none;
+}
+
+/* ---- Global reduced-motion safety net ---- */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  /* never hide content or trap scroll for reduced-motion users */
+  html.intro-active #site-shell {
+    opacity: 1 !important;
+  }
+  html.intro-active body {
+    overflow: auto !important;
+  }
+  #intro-overlay {
+    display: none !important;
+  }
+}

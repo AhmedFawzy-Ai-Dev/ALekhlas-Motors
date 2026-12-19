@@ -1,0 +1,63 @@
+"use client";
+
+import { useState } from "react";
+import type { Locale } from "@/types";
+import type { Dictionary } from "@/i18n/getDictionary";
+import { Button } from "@/components/ui/Button";
+import { Icon } from "@/components/ui/Icon";
+import { InquiryModal } from "./InquiryModal";
+
+export function DetailActions({
+  locale,
+  dict,
+  slug,
+  modelName,
+}: {
+  locale: Locale;
+  dict: Dictionary;
+  slug: string;
+  modelName: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<"cash" | "installment">("installment");
+
+  return (
+    <div className="flex flex-col gap-gutter-sm pt-2">
+      <Button
+        variant="primary"
+        size="lg"
+        className="w-full"
+        iconLeft="CalendarDays"
+        onClick={() => {
+          setTab("installment");
+          setOpen(true);
+        }}
+      >
+        {dict.details.bookVisit}
+      </Button>
+      <div className="grid grid-cols-2 gap-gutter-sm">
+        <Button
+          variant="outline"
+          onClick={() => {
+            setTab("cash");
+            setOpen(true);
+          }}
+        >
+          <Icon name="Calculator" className="h-[1.05rem] w-[1.05rem] text-primary" />
+          {dict.details.requestQuote}
+        </Button>
+        <Button
+          href={`https://wa.me/201000000001?text=${encodeURIComponent(modelName)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          variant="success"
+        >
+          <Icon name="MessageCircle" className="h-[1.05rem] w-[1.05rem]" />
+          {dict.common.whatsapp}
+        </Button>
+      </div>
+
+      <InquiryModal open={open} onClose={() => setOpen(false)} locale={locale} dict={dict} defaultTab={tab} defaultModel={slug} />
+    </div>
+  );
+}
