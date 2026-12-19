@@ -13,8 +13,8 @@ export function Footer({ locale, dict }: { locale: Locale; dict: Dictionary }) {
   ];
   const policies = [
     { label: dict.footer.financingPolicy, href: `/${locale}/installments` },
-    { label: dict.footer.warranty, href: `/${locale}#footer` },
-    { label: dict.footer.privacy, href: `/${locale}#footer` },
+    { label: dict.footer.terms, href: `/${locale}/terms` },
+    { label: dict.footer.privacy, href: `/${locale}/privacy` },
   ];
 
   return (

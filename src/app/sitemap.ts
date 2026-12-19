@@ -5,7 +5,7 @@ import { motorcycles } from "@/data/motorcycles";
 const BASE = "https://alekhlasmotors.eg";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const staticPaths = ["", "/catalog", "/installments"];
+  const staticPaths = ["", "/catalog", "/installments", "/privacy", "/terms"];
   const now = new Date();
   const entries: MetadataRoute.Sitemap = [];
 
