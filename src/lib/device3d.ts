@@ -79,8 +79,10 @@ export function getRenderProfile(): RenderProfile {
   else if (score <= 1) tier = "low";
 
   const profile: Record<DeviceTier, RenderProfile> = {
-    high: { tier: "high", dpr: [1, cap], shadows: true, antialias: true, envResolution: 256, autoRotate: !reduceMotion },
-    medium: { tier: "medium", dpr: [1, Math.min(cap, 1.75)], shadows: true, antialias: true, envResolution: 128, autoRotate: !reduceMotion },
+    // High tier supersamples (dpr up to 2 even on 1x displays) and uses a large
+    // environment map, so paint and chrome stay crisp and reflective when zoomed in close.
+    high: { tier: "high", dpr: [1, Math.max(cap, 2)], shadows: true, antialias: true, envResolution: 512, autoRotate: !reduceMotion },
+    medium: { tier: "medium", dpr: [1, Math.min(cap, 1.75)], shadows: true, antialias: true, envResolution: 192, autoRotate: !reduceMotion },
     low: { tier: "low", dpr: [1, Math.min(cap, 1.25)], shadows: false, antialias: false, envResolution: 64, autoRotate: false },
   };
   return profile[tier];

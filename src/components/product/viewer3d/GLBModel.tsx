@@ -3,8 +3,21 @@
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useGLTF } from "@react-three/drei";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import type { Model3DAsset } from "@/types";
+
+/** Crisp textures at grazing angles and on close zoom: max anisotropic filtering + mipmaps. */
+function sharpenTextures(mat: THREE.MeshStandardMaterial, maxAniso: number) {
+  const maps = [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap, mat.aoMap, mat.emissiveMap];
+  for (const t of maps) {
+    if (!t) continue;
+    t.anisotropy = maxAniso;
+    t.generateMipmaps = true;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    t.needsUpdate = true;
+  }
+}
 
 const PAINT_EXCLUDE = ["glass", "window", "lens", "chrome", "metal", "rubber", "tire", "tyre", "seat", "black", "disc", "rim", "mirror"];
 
@@ -39,6 +52,7 @@ export function GLBModel({
   // Meshopt is decoded by the bundled decoder (no external files). KTX2: see README — attach a
   // KTX2Loader in an extendLoader when an authentic KTX2 asset is registered.
   const gltf = useGLTF(asset.src, "/draco/");
+  const maxAniso = useThree((s) => s.gl.capabilities.getMaxAnisotropy());
 
   const paintMatsRef = useRef<THREE.MeshStandardMaterial[]>([]);
   const partsRef = useRef<ExplodablePart[]>([]);
@@ -77,7 +91,11 @@ export function GLBModel({
       mesh.receiveShadow = true;
       const original = mesh.material;
       const mats: THREE.Material[] = Array.isArray(original) ? original : original ? [original] : [];
-      const cloned = mats.map((m) => (m as THREE.MeshStandardMaterial).clone());
+      const cloned = mats.map((m) => {
+        const cm = (m as THREE.MeshStandardMaterial).clone();
+        sharpenTextures(cm, maxAniso);
+        return cm;
+      });
       if (!baked) {
         cloned.forEach((cm) => {
           const named = `${cm.name} ${mesh.name}`;
@@ -118,7 +136,7 @@ export function GLBModel({
     partsRef.current = parts;
 
     return group;
-  }, [gltf.scene, asset.paintMeshes]);
+  }, [gltf.scene, asset.paintMeshes, asset.bakedMaterials, maxAniso]);
 
   // Apply the configurable paint colour (never for authentic baked assets).
   useEffect(() => {

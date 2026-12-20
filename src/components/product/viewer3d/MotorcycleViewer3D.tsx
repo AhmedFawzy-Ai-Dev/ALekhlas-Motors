@@ -107,10 +107,16 @@ export default function MotorcycleViewer3D({
       className="relative aspect-[4/3] overflow-hidden rounded-md border border-outline-variant bg-gradient-to-b from-surface-container to-surface"
     >
       <Canvas
-        shadows={profile.shadows}
+        shadows={profile.shadows ? "soft" : false}
         dpr={profile.dpr}
         frameloop={inView ? "always" : "never"}
-        gl={{ antialias: profile.antialias, powerPreference: "high-performance", alpha: true }}
+        gl={{
+          antialias: profile.antialias,
+          powerPreference: "high-performance",
+          alpha: true,
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 1.05,
+        }}
         camera={{ position: [dist * 0.8, dist * 0.45, dist], fov: 35 }}
       >
         <PerspectiveCamera makeDefault position={[dist * 0.8, dist * 0.45, dist]} fov={35} />
@@ -121,7 +127,7 @@ export default function MotorcycleViewer3D({
           position={[4, 6, 4]}
           intensity={1.1}
           castShadow={profile.shadows}
-          shadow-mapSize={profile.tier === "high" ? 1024 : 512}
+          shadow-mapSize={profile.tier === "high" ? 2048 : 512}
           shadow-bias={-0.0001}
         />
         <Environment resolution={profile.envResolution} frames={1}>
@@ -174,8 +180,8 @@ export default function MotorcycleViewer3D({
           enablePan={false}
           enableDamping
           dampingFactor={0.08}
-          minDistance={dist * 0.44}
-          maxDistance={dist * 1.8}
+          minDistance={dist * 0.16}
+          maxDistance={dist * 2}
           minPolarAngle={0.2}
           maxPolarAngle={Math.PI / 1.9}
           autoRotate={autoRotate && inView}
