@@ -97,15 +97,24 @@ export default function MotorcycleViewer3D({
     return () => io.disconnect();
   }, []);
 
-  // Keep wheel-to-zoom on the model from scrolling the page: OrbitControls reads the
-  // delta to dolly, but its listener is passive, so the page would scroll too. A
-  // non-passive listener on the viewer cancels the page scroll while the cursor is over it.
+  // Keep wheel-to-zoom on the model from scrolling the page. OrbitControls reads the delta
+  // to dolly; we cancel the page scroll ourselves. Registered non-passive in the CAPTURE
+  // phase on both the viewer and the document (filtered to events inside the viewer), so the
+  // cancel runs before any other handler and before the scroll is committed — this is what
+  // a passive/bubble-only guard misses.
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    const onWheel = (e: WheelEvent) => e.preventDefault();
-    el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
+    const cancelInside = (e: WheelEvent) => {
+      if (el.contains(e.target as Node)) e.preventDefault();
+    };
+    const cancel = (e: WheelEvent) => e.preventDefault();
+    el.addEventListener("wheel", cancel, { passive: false, capture: true });
+    document.addEventListener("wheel", cancelInside, { passive: false, capture: true });
+    return () => {
+      el.removeEventListener("wheel", cancel, { capture: true } as EventListenerOptions);
+      document.removeEventListener("wheel", cancelInside, { capture: true } as EventListenerOptions);
+    };
   }, []);
 
   const resetView = useCallback(() => {
@@ -115,6 +124,10 @@ export default function MotorcycleViewer3D({
   return (
     <div
       ref={containerRef}
+      // Tell Lenis (global smooth scroll) to ignore wheel/touch over the viewer, so scrolling
+      // here zooms the model instead of smooth-scrolling the page. The non-passive wheel
+      // guard above then cancels the native scroll Lenis would otherwise leave to the browser.
+      data-lenis-prevent
       className="relative aspect-[4/3] overflow-hidden rounded-md border border-outline-variant bg-gradient-to-b from-surface-container to-surface"
     >
       <Canvas
