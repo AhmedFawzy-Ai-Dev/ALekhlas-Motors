@@ -97,6 +97,17 @@ export default function MotorcycleViewer3D({
     return () => io.disconnect();
   }, []);
 
+  // Keep wheel-to-zoom on the model from scrolling the page: OrbitControls reads the
+  // delta to dolly, but its listener is passive, so the page would scroll too. A
+  // non-passive listener on the viewer cancels the page scroll while the cursor is over it.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => e.preventDefault();
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+
   const resetView = useCallback(() => {
     controlsRef.current?.reset();
   }, []);
