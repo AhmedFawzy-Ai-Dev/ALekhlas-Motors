@@ -73,6 +73,14 @@ export interface Hotspot3D {
   icon: string;
   /** optional public image path shown when the hotspot is activated (the real part photo) */
   image?: string;
+  /**
+   * Optional explicit camera framing for this hotspot. When set, clicking it flies the camera
+   * to exactly this eye position looking at `camTarget` (both in normalized model space),
+   * overriding the automatic side-facing frame. Use when a part reads best from a specific
+   * angle (e.g. the tank seen from the front, looking down).
+   */
+  camPos?: [number, number, number];
+  camTarget?: [number, number, number];
 }
 
 /**

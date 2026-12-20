@@ -64,6 +64,10 @@ export default function MotorcycleViewer3D({
     if (!activeHotspot) return null;
     const h = asset.hotspots?.find((x) => x.id === activeHotspot);
     if (!h) return null;
+    // Explicit per-hotspot framing wins (e.g. the tank, seen from the front looking down).
+    if (h.camPos) {
+      return { pos: h.camPos, look: h.camTarget ?? h.position };
+    }
     const [hx, hy, hz] = h.position;
     let dx = hx;
     let dz = hz;
@@ -170,7 +174,7 @@ export default function MotorcycleViewer3D({
           enablePan={false}
           enableDamping
           dampingFactor={0.08}
-          minDistance={dist * 0.55}
+          minDistance={dist * 0.44}
           maxDistance={dist * 1.8}
           minPolarAngle={0.2}
           maxPolarAngle={Math.PI / 1.9}

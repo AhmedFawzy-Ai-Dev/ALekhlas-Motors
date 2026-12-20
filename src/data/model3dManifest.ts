@@ -58,7 +58,11 @@ export const authentic3dManifest: Record<string, Model3DAsset> = {
       },
       {
         id: "tank",
-        position: [-0.25, 0.33, 0.14],
+        position: [-0.3, 0.28, 0],
+        // Rider's-eye framing: camera above/behind the tank looking forward and down over
+        // the tank top toward the cockpit (tank fills the lower frame, gauge/bars beyond).
+        camPos: [0.61, 1.9, 0],
+        camTarget: [-0.45, 0.2, 0],
         title: { en: "Fuel Tank", ar: "خزان الوقود" },
         detail: {
           en: "Matte-black teardrop tank with the chrome 'Superlight' badge.",
