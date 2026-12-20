@@ -19,8 +19,63 @@
 
 import type { Model3DAsset } from "@/types";
 
-/** Authentic, accurate, model-specific GLBs. Empty by design — fill via upload later. */
-export const authentic3dManifest: Record<string, Model3DAsset> = {};
+/** Authentic, accurate, model-specific GLBs. Keyed by `${brandId}/${modelSlug}`. */
+export const authentic3dManifest: Record<string, Model3DAsset> = {
+  // Keeway Superlight 200 — generated from ALEKHLAS MOTORS showroom reference
+  // photography (image-to-3d), remeshed to ~80k triangles and optimized for the web
+  // (meshopt geometry + 2K WebP PBR textures, ~2.2 MB). Shows the bike in its real matte-black
+  // finish; paintMeshes is empty so the baked authentic materials are shown as-is.
+  "keeway/keeway-superlight": {
+    src: "/models/keeway/keeway-superlight.glb",
+    compression: ["meshopt"],
+    paintMeshes: [],
+    cameraDistance: 4.2,
+    credit:
+      "Authentic 3D model of the Keeway Superlight 200, built from ALEKHLAS MOTORS showroom reference photography.",
+    hotspots: [
+      {
+        id: "headlamp",
+        position: [0, 0.25, 0.95],
+        title: { en: "Front Lighting", ar: "الإضاءة الأمامية" },
+        detail: {
+          en: "Round chrome-ringed headlamp with the classic cruiser fork stance.",
+          ar: "فانوس أمامي دائري بإطار كروم مع وضعية الشوكة الكلاسيكية للكروزر.",
+        },
+        icon: "Lightbulb",
+      },
+      {
+        id: "engine",
+        position: [0, -0.15, 0.1],
+        title: { en: "Engine", ar: "المحرك" },
+        detail: {
+          en: "Air-cooled single with chrome covers and the Keeway engine casing.",
+          ar: "محرك أحادي مبرّد بالهواء بأغطية كروم وغطاء محرك Keeway.",
+        },
+        icon: "Cog",
+      },
+      {
+        id: "tank",
+        position: [0, 0.35, 0.05],
+        title: { en: "Fuel Tank", ar: "خزان الوقود" },
+        detail: {
+          en: "Matte-black teardrop tank with the chrome 'Superlight' script badge.",
+          ar: "خزان دمعة أسود مطفي بشعار «Superlight» الكروم.",
+        },
+        icon: "Gauge",
+      },
+      {
+        id: "rear",
+        position: [-0.1, 0.25, -0.9],
+        title: { en: "Rear & Seat", ar: "المؤخرة والمقعد" },
+        detail: {
+          en: "Stepped cruiser seat, rear fender and round tail lamp.",
+          ar: "مقعد كروزر مدرّج، رفرف خلفي ومصباح خلفي دائري.",
+        },
+        icon: "Flame",
+      },
+    ],
+  },
+};
 
 /**
  * Shared generic demonstration model. Reused for every model until an authentic GLB is
