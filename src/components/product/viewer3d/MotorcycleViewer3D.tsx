@@ -193,6 +193,7 @@ export default function MotorcycleViewer3D({
           dampingFactor={0.08}
           minDistance={dist * 0.16}
           maxDistance={dist * 2}
+          zoomSpeed={1.5}
           minPolarAngle={0.2}
           maxPolarAngle={Math.PI / 1.9}
           autoRotate={autoRotate && inView}
