@@ -71,6 +71,8 @@ export interface Hotspot3D {
   detail: LocalizedText;
   /** lucide icon name */
   icon: string;
+  /** optional public image path shown when the hotspot is activated (the real part photo) */
+  image?: string;
 }
 
 /**

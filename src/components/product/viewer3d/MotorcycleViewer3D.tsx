@@ -108,23 +108,49 @@ export default function MotorcycleViewer3D({
         <Suspense fallback={null}>
           <GLBModel asset={asset} color={paint} explodeTarget={explode ? 1 : 0} />
 
-          {/* Interactive component hotspots (model space). */}
-          {asset.hotspots?.map((h) => (
-            <Html key={h.id} position={h.position} center distanceFactor={6} zIndexRange={[20, 0]}>
-              <button
-                type="button"
-                aria-label={lt(h.title, locale)}
-                aria-pressed={activeHotspot === h.id}
-                onClick={() => setActiveHotspot((cur) => (cur === h.id ? null : h.id))}
-                className={cn(
-                  "flex h-6 w-6 items-center justify-center rounded-full border-2 border-pure-white shadow-md transition-transform hover:scale-110",
-                  activeHotspot === h.id ? "bg-ice-blue" : "bg-accent",
-                )}
+          {/* Interactive component hotspots — anchored to model-space points, fixed screen
+              size so they are easy to click. Clicking one pins a label card beside it and
+              stops auto-rotation so the dot holds still and the text is readable. */}
+          {asset.hotspots?.map((h) => {
+            const active = activeHotspot === h.id;
+            return (
+              <Html
+                key={h.id}
+                position={h.position}
+                center
+                occlude
+                zIndexRange={[30, 0]}
+                className="pointer-events-none"
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-pure-white motion-safe:animate-ping" />
-              </button>
-            </Html>
-          ))}
+                <div className="relative">
+                  <button
+                    type="button"
+                    aria-label={lt(h.title, locale)}
+                    aria-pressed={active}
+                    onClick={() => {
+                      setActiveHotspot((cur) => (cur === h.id ? null : h.id));
+                      setAutoRotate(false);
+                    }}
+                    className={cn(
+                      "pointer-events-auto flex h-5 w-5 items-center justify-center rounded-full border-2 border-pure-white shadow-lg transition-transform hover:scale-150",
+                      active ? "scale-150 bg-ice-blue" : "bg-accent",
+                    )}
+                  >
+                    <span className="h-1 w-1 rounded-full bg-pure-white motion-safe:animate-ping" />
+                  </button>
+                  {active && (
+                    <div className="pointer-events-none absolute left-1/2 top-full z-10 mt-2 w-48 -translate-x-1/2 overflow-hidden rounded-md border border-ice-blue/40 bg-midnight-navy/95 shadow-xl backdrop-blur-sm">
+                      {h.image && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={h.image} alt={lt(h.title, locale)} className="h-28 w-full object-cover" />
+                      )}
+                      <p className="px-2 py-1.5 text-center font-label text-label-sm text-ice-blue">{lt(h.title, locale)}</p>
+                    </div>
+                  )}
+                </div>
+              </Html>
+            );
+          })}
         </Suspense>
 
         <ContactShadows position={[0, -1.05, 0]} opacity={0.5} scale={8} blur={2.6} far={3} resolution={profile.tier === "low" ? 256 : 512} />
