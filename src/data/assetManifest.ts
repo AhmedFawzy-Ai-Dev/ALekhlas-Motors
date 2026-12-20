@@ -37,4 +37,21 @@ export interface ModelAssetEntry {
  *   video: "/products/haojiang/haojiang-z250/video.mp4",
  * },
  */
-export const productManifest: Record<string, ModelAssetEntry> = {};
+export const productManifest: Record<string, ModelAssetEntry> = {
+  // Keeway Superlight 200 — authentic official studio photography (matte black),
+  // showing the real chrome, badges, engine and exhaust detail. Angle ids match the
+  // model's custom angle list in motorcycles.ts.
+  "keeway/keeway-superlight": {
+    defaultColor: "gloss-black",
+    defaultAngle: "side",
+    images: {
+      "keeway/keeway-superlight/gloss-black/side": "/products/keeway/keeway-superlight/gloss-black/side.webp",
+      "keeway/keeway-superlight/gloss-black/front": "/products/keeway/keeway-superlight/gloss-black/front.webp",
+      "keeway/keeway-superlight/gloss-black/tank": "/products/keeway/keeway-superlight/gloss-black/tank.webp",
+      "keeway/keeway-superlight/gloss-black/engine": "/products/keeway/keeway-superlight/gloss-black/engine.webp",
+      "keeway/keeway-superlight/gloss-black/exhaust": "/products/keeway/keeway-superlight/gloss-black/exhaust.webp",
+      "keeway/keeway-superlight/gloss-black/seat": "/products/keeway/keeway-superlight/gloss-black/seat.webp",
+      "keeway/keeway-superlight/gloss-black/wheel": "/products/keeway/keeway-superlight/gloss-black/wheel.webp",
+    },
+  },
+};

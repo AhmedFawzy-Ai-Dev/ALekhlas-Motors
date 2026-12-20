@@ -14,6 +14,18 @@ const STD_ANGLES: AngleView[] = [
   { id: "cockpit", label: { en: "Cockpit", ar: "لوحة القيادة" } },
 ];
 
+// Keeway Superlight ships with authentic detail photography, so it has its own angle
+// list — each entry maps to a real studio shot registered in assetManifest.ts.
+const KEEWAY_SL_ANGLES: AngleView[] = [
+  { id: "side", label: { en: "Side Profile", ar: "جانبي" } },
+  { id: "front", label: { en: "Front & Headlamp", ar: "الأمام والفانوس" } },
+  { id: "tank", label: { en: "Fuel Tank", ar: "خزان الوقود" } },
+  { id: "engine", label: { en: "Engine", ar: "المحرك" } },
+  { id: "exhaust", label: { en: "Exhaust & Rear", ar: "العادم والخلفية" } },
+  { id: "seat", label: { en: "Seat", ar: "المقعد" } },
+  { id: "wheel", label: { en: "Front Wheel", ar: "العجلة الأمامية" } },
+];
+
 const C = {
   navy: { id: "navy", name: { en: "Midnight Navy Metallic", ar: "كحلي معدني" }, hex: "#071D49" },
   silver: { id: "silver", name: { en: "Sterling Silver", ar: "فضي" }, hex: "#DEE3ED", border: true },
@@ -229,10 +241,10 @@ export const motorcycles: Motorcycle[] = [
     releasedAt: "2026-08-10",
     tagline: { en: "Classic cruiser stance with a relaxed highway posture.", ar: "طابع كروزر كلاسيكي بوضعية مريحة للطريق." },
     colors: [C.glossBlack, C.chromeSlate],
-    angles: STD_ANGLES,
+    angles: KEEWAY_SL_ANGLES,
     hotspots: [
-      { id: "engine", x: 50, y: 60, icon: "Cog", title: { en: "V-Twin Character", ar: "طابع V-Twin" }, detail: { en: "Cruiser-tuned engine character (Placeholder spec).", ar: "طابع محرك كروزر (مواصفة مبدئية)." } },
-      { id: "exhaust", x: 70, y: 66, icon: "Wind", title: { en: "Chromed Exhaust", ar: "شكمان كروم" }, detail: { en: "Dual chromed exhaust finish (Placeholder spec).", ar: "عادم كروم مزدوج (مواصفة مبدئية)." } },
+      { id: "engine", x: 52, y: 62, icon: "Cog", title: { en: "Air-Cooled Single", ar: "محرك مبرّد بالهواء" }, detail: { en: "Chrome-accented air-cooled engine with the Keeway casing.", ar: "محرك مبرّد بالهواء بلمسات كروم وغطاء Keeway." } },
+      { id: "exhaust", x: 24, y: 70, icon: "Wind", title: { en: "Dual Exhaust", ar: "عادم مزدوج" }, detail: { en: "Twin matte-black cruiser exhaust pipes.", ar: "عادمان أسود مطفي بطابع كروزر." } },
     ],
     specGroups: [
       engineGroup("150cc (Placeholder)", "Air-Cooled (Placeholder)", "5-Speed Manual"),

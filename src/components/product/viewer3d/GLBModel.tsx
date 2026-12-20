@@ -64,6 +64,8 @@ export function GLBModel({
 
     // Clone paint materials (so recolouring never mutates the cached original) and
     // collect explodable parts (direct children of the loaded scene).
+    // An authentic baked asset keeps its real materials — never classified or recoloured.
+    const baked = asset.bakedMaterials === true;
     const paintMats: THREE.MeshStandardMaterial[] = [];
     const hints = asset.paintMeshes ?? [];
     const candidatePaint: { mat: THREE.MeshStandardMaterial; area: number }[] = [];
@@ -76,24 +78,26 @@ export function GLBModel({
       const original = mesh.material;
       const mats: THREE.Material[] = Array.isArray(original) ? original : original ? [original] : [];
       const cloned = mats.map((m) => (m as THREE.MeshStandardMaterial).clone());
-      cloned.forEach((cm) => {
-        const named = `${cm.name} ${mesh.name}`;
-        if (isPaintMaterial(named, hints)) {
-          paintMats.push(cm);
-        } else {
-          // Track as fallback paint candidate by surface-extent.
-          mesh.geometry.computeBoundingBox();
-          const bb = mesh.geometry.boundingBox;
-          const area = bb ? bb.getSize(new THREE.Vector3()).length() : 0;
-          candidatePaint.push({ mat: cm, area });
-        }
-      });
+      if (!baked) {
+        cloned.forEach((cm) => {
+          const named = `${cm.name} ${mesh.name}`;
+          if (isPaintMaterial(named, hints)) {
+            paintMats.push(cm);
+          } else {
+            // Track as fallback paint candidate by surface-extent.
+            mesh.geometry.computeBoundingBox();
+            const bb = mesh.geometry.boundingBox;
+            const area = bb ? bb.getSize(new THREE.Vector3()).length() : 0;
+            candidatePaint.push({ mat: cm, area });
+          }
+        });
+      }
       if (cloned.length === 1) mesh.material = cloned[0]!;
       else if (cloned.length > 1) mesh.material = cloned;
     });
 
     // If no material matched paint hints, fall back to the largest-surface material.
-    if (paintMats.length === 0 && candidatePaint.length) {
+    if (!baked && paintMats.length === 0 && candidatePaint.length) {
       candidatePaint.sort((a, b) => b.area - a.area);
       const largest = candidatePaint[0];
       if (largest) paintMats.push(largest.mat);
@@ -116,9 +120,9 @@ export function GLBModel({
     return group;
   }, [gltf.scene, asset.paintMeshes]);
 
-  // Apply the configurable paint colour.
+  // Apply the configurable paint colour (never for authentic baked assets).
   useEffect(() => {
-    if (!color) return;
+    if (!color || asset.bakedMaterials) return;
     const c = new THREE.Color(color);
     paintMatsRef.current.forEach((m) => {
       m.color.copy(c);

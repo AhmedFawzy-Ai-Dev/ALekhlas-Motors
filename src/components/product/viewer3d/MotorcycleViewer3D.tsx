@@ -110,7 +110,7 @@ export default function MotorcycleViewer3D({
 
           {/* Interactive component hotspots (model space). */}
           {asset.hotspots?.map((h) => (
-            <Html key={h.id} position={h.position} center distanceFactor={8} zIndexRange={[20, 0]}>
+            <Html key={h.id} position={h.position} center distanceFactor={6} zIndexRange={[20, 0]}>
               <button
                 type="button"
                 aria-label={lt(h.title, locale)}
@@ -187,7 +187,9 @@ export default function MotorcycleViewer3D({
         <ToolButton active={false} onClick={resetView} icon="Maximize" label={dict.details.resetView} />
       </div>
 
-      {/* Color configurator */}
+      {/* Color configurator — hidden for authentic baked models (their real materials
+          are fixed; recolouring would misrepresent the actual finish). */}
+      {!asset.bakedMaterials && (
       <div className="absolute ltr:left-3 rtl:right-3 bottom-14 flex items-center gap-gutter-xs rounded-full bg-surface-container/90 px-2.5 py-1.5 backdrop-blur-sm">
         {colors.map((c) => (
           <button
@@ -205,6 +207,7 @@ export default function MotorcycleViewer3D({
           />
         ))}
       </div>
+      )}
     </div>
   );
 }

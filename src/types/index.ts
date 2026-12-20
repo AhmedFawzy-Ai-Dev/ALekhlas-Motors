@@ -96,6 +96,12 @@ export interface Model3DAsset {
   hotspots?: Hotspot3D[];
   /** attribution / licence (surfaced in the demo badge tooltip and README) */
   credit?: string;
+  /**
+   * The asset carries authentic baked PBR textures (e.g. a photo-derived or supplied GLB).
+   * When true the viewer never recolours it — the real materials (paint, chrome, badges) are
+   * shown as-is, and the colour configurator is hidden for this model.
+   */
+  bakedMaterials?: boolean;
 }
 
 export interface SpecItem {

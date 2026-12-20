@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Locale, Motorcycle, Model3DAsset } from "@/types";
 import type { Dictionary } from "@/i18n/getDictionary";
 import { cn } from "@/lib/cn";
@@ -34,6 +34,8 @@ export function MotorcycleViewer({
   const [mode, setMode] = useState<Mode>("gallery");
   const [mode3d, setMode3d] = useState(false);
   const [webgl, setWebgl] = useState(false);
+  // Once the visitor picks a 2D photo or exits 3D, stop auto-opening the 3D view.
+  const viewPicked = useRef(false);
 
   const [uploadedModel, setUploadedModel] = useState<Model3DAsset | null>(null);
 
@@ -51,6 +53,7 @@ export function MotorcycleViewer({
             ? {
                 src,
                 paintMeshes: [],
+                bakedMaterials: true,
                 cameraDistance: 4.2,
                 hotspots: [],
                 credit: "Authentic 3D model supplied by ALEKHLAS MOTORS.",
@@ -80,31 +83,38 @@ export function MotorcycleViewer({
 
   const can3d = webgl && resolved3d.kind !== "none";
 
+  // Show the interactive 3D model first when it is available — no click required — unless
+  // the visitor has already chosen a 2D photo or exited the 3D view.
+  useEffect(() => {
+    if (can3d && !viewPicked.current) setMode3d(true);
+  }, [can3d]);
+
   const sequence = useMemo(() => get360Sequence(m.brandId, m.slug, colorId), [m.brandId, m.slug, colorId]);
   const video = useMemo(() => getWalkaroundVideo(m.brandId, m.slug), [m.brandId, m.slug]);
   const activeColor = m.colors.find((c) => c.id === colorId);
   const accent = activeColor?.hex && activeColor.hex !== "#FFFFFF" ? activeColor.hex : "#009FE3";
   const hotspot = m.hotspots.find((h) => h.id === activeHotspot);
 
-  // Interactive 3D mode replaces the 2D viewport; the viewer carries its own colour,
-  // hotspot and tool controls, and returns to the gallery via onExit.
-  if (mode3d && resolved3d.kind !== "none") {
-    return (
-      <div className="flex flex-col gap-gutter-md">
+  // The interactive 3D model is shown first when available (no click required); the photo
+  // thumbnails below switch the main viewport to a 2D detail shot, and the 3D viewer carries
+  // its own colour, hotspot and tool controls, returning here via onExit.
+  const show3d = mode3d && resolved3d.kind !== "none";
+
+  return (
+    <div className="flex flex-col gap-gutter-md">
+      {/* Main viewport */}
+      {show3d ? (
         <MotorcycleViewer3DLazy
           resolved={resolved3d}
           colors={m.colors}
           locale={locale}
           dict={dict}
-          onExit={() => setMode3d(false)}
+          onExit={() => {
+            viewPicked.current = true;
+            setMode3d(false);
+          }}
         />
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex flex-col gap-gutter-md">
-      {/* Main viewport */}
+      ) : (
       <div className="relative aspect-[4/3] overflow-hidden rounded-md border border-outline-variant bg-surface-container">
         <div className={cn("h-full w-full transition-transform duration-surface-enter ease-surface-enter", zoom && "scale-125")}>
           <AnimatePresence mode="wait" initial={false}>
@@ -137,7 +147,10 @@ export function MotorcycleViewer({
         {can3d && (
           <button
             type="button"
-            onClick={() => setMode3d(true)}
+            onClick={() => {
+              viewPicked.current = true;
+              setMode3d(true);
+            }}
             className="absolute left-1/2 top-4 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-primary bg-primary/95 px-4 py-2 font-label text-label-md text-on-primary shadow-md backdrop-blur-sm transition-transform duration-state-change hover:scale-105"
           >
             <Icon name="Box" className="h-4 w-4" />
@@ -216,22 +229,25 @@ export function MotorcycleViewer({
           </div>
         )}
       </div>
+      )}
 
-      {/* Angle thumbnails */}
+      {/* Photo thumbnails — click to show that detail shot */}
       <div className="grid grid-cols-4 gap-gutter-md">
         {m.angles.map((a) => (
           <button
             key={a.id}
             type="button"
             onClick={() => {
+              viewPicked.current = true;
               setAngleId(a.id);
               setMode("gallery");
+              setMode3d(false);
             }}
-            aria-pressed={angleId === a.id && mode === "gallery"}
+            aria-pressed={!show3d && angleId === a.id && mode === "gallery"}
             aria-label={lt(a.label, locale)}
             className={cn(
               "relative aspect-[4/3] overflow-hidden rounded border bg-surface-container transition-colors",
-              angleId === a.id && mode === "gallery" ? "border-2 border-primary" : "border-outline-variant hover:border-primary",
+              !show3d && angleId === a.id && mode === "gallery" ? "border-2 border-primary" : "border-outline-variant hover:border-primary",
             )}
           >
             <ProductImage

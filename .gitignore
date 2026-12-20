@@ -28,9 +28,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 
-# runtime data written by the app (leads, upload index) + uploaded media
+# runtime data written by the app (leads, upload index) + uploaded media.
+# Authentic committed catalog photography is kept per-model (e.g. keeway).
 /.data
-/public/products
+/public/products/*
+!/public/products/keeway/
 
 # design reference exports (source Stitch material, not part of the app)
 /_design-refs

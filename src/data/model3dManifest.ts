@@ -29,13 +29,14 @@ export const authentic3dManifest: Record<string, Model3DAsset> = {
     src: "/models/keeway/keeway-superlight.glb",
     compression: ["meshopt"],
     paintMeshes: [],
+    bakedMaterials: true,
     cameraDistance: 4.2,
     credit:
       "Authentic 3D model of the Keeway Superlight 200, built from ALEKHLAS MOTORS showroom reference photography.",
     hotspots: [
       {
         id: "headlamp",
-        position: [0, 0.25, 0.95],
+        position: [0.85, 0.15, 0],
         title: { en: "Front Lighting", ar: "الإضاءة الأمامية" },
         detail: {
           en: "Round chrome-ringed headlamp with the classic cruiser fork stance.",
@@ -45,7 +46,7 @@ export const authentic3dManifest: Record<string, Model3DAsset> = {
       },
       {
         id: "engine",
-        position: [0, -0.15, 0.1],
+        position: [0.05, -0.25, 0],
         title: { en: "Engine", ar: "المحرك" },
         detail: {
           en: "Air-cooled single with chrome covers and the Keeway engine casing.",
@@ -55,7 +56,7 @@ export const authentic3dManifest: Record<string, Model3DAsset> = {
       },
       {
         id: "tank",
-        position: [0, 0.35, 0.05],
+        position: [0.3, 0.35, 0],
         title: { en: "Fuel Tank", ar: "خزان الوقود" },
         detail: {
           en: "Matte-black teardrop tank with the chrome 'Superlight' script badge.",
@@ -65,7 +66,7 @@ export const authentic3dManifest: Record<string, Model3DAsset> = {
       },
       {
         id: "rear",
-        position: [-0.1, 0.25, -0.9],
+        position: [-0.8, 0.2, 0],
         title: { en: "Rear & Seat", ar: "المؤخرة والمقعد" },
         detail: {
           en: "Stepped cruiser seat, rear fender and round tail lamp.",
