@@ -1,7 +1,8 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import * as THREE from "three";
 import {
   AdaptiveDpr,
   AdaptiveEvents,
@@ -56,6 +57,27 @@ export default function MotorcycleViewer3D({
   const hotspot = asset.hotspots?.find((h) => h.id === activeHotspot);
   const dist = asset.cameraDistance ?? 4.2;
 
+  // When a hotspot is active, fly the camera in to frame that component in 3D: approach
+  // from the side the part faces (its horizontal direction from the model centre) and look
+  // straight at it. No photos — the real 3D geometry is shown up close.
+  const focus = useMemo(() => {
+    if (!activeHotspot) return null;
+    const h = asset.hotspots?.find((x) => x.id === activeHotspot);
+    if (!h) return null;
+    const [hx, hy, hz] = h.position;
+    let dx = hx;
+    let dz = hz;
+    if (dx * dx + dz * dz < 1e-4) dz = 1;
+    const len = Math.hypot(dx, dz) || 1;
+    dx /= len;
+    dz /= len;
+    const fd = dist * 0.6;
+    return {
+      pos: [hx + dx * fd, hy + 0.55, hz + dz * fd] as [number, number, number],
+      look: [hx, hy, hz] as [number, number, number],
+    };
+  }, [activeHotspot, asset.hotspots, dist]);
+
   // Pause all rendering while the viewer is scrolled out of the viewport.
   useEffect(() => {
     const el = containerRef.current;
@@ -109,8 +131,8 @@ export default function MotorcycleViewer3D({
           <GLBModel asset={asset} color={paint} explodeTarget={explode ? 1 : 0} />
 
           {/* Interactive component hotspots — anchored to model-space points, fixed screen
-              size so they are easy to click. Clicking one pins a label card beside it and
-              stops auto-rotation so the dot holds still and the text is readable. */}
+              size, occluded on the far side. Clicking one flies the 3D camera in to frame
+              that part (see `focus` + <CameraFocus>) and stops auto-rotation. */}
           {asset.hotspots?.map((h) => {
             const active = activeHotspot === h.id;
             return (
@@ -122,32 +144,21 @@ export default function MotorcycleViewer3D({
                 zIndexRange={[30, 0]}
                 className="pointer-events-none"
               >
-                <div className="relative">
-                  <button
-                    type="button"
-                    aria-label={lt(h.title, locale)}
-                    aria-pressed={active}
-                    onClick={() => {
-                      setActiveHotspot((cur) => (cur === h.id ? null : h.id));
-                      setAutoRotate(false);
-                    }}
-                    className={cn(
-                      "pointer-events-auto flex h-5 w-5 items-center justify-center rounded-full border-2 border-pure-white shadow-lg transition-transform hover:scale-150",
-                      active ? "scale-150 bg-ice-blue" : "bg-accent",
-                    )}
-                  >
-                    <span className="h-1 w-1 rounded-full bg-pure-white motion-safe:animate-ping" />
-                  </button>
-                  {active && (
-                    <div className="pointer-events-none absolute left-1/2 top-full z-10 mt-2 w-48 -translate-x-1/2 overflow-hidden rounded-md border border-ice-blue/40 bg-midnight-navy/95 shadow-xl backdrop-blur-sm">
-                      {h.image && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={h.image} alt={lt(h.title, locale)} className="h-28 w-full object-cover" />
-                      )}
-                      <p className="px-2 py-1.5 text-center font-label text-label-sm text-ice-blue">{lt(h.title, locale)}</p>
-                    </div>
+                <button
+                  type="button"
+                  aria-label={lt(h.title, locale)}
+                  aria-pressed={active}
+                  onClick={() => {
+                    setActiveHotspot((cur) => (cur === h.id ? null : h.id));
+                    setAutoRotate(false);
+                  }}
+                  className={cn(
+                    "pointer-events-auto flex h-5 w-5 items-center justify-center rounded-full border-2 border-pure-white shadow-lg transition-transform hover:scale-150",
+                    active ? "scale-150 bg-ice-blue" : "bg-accent",
                   )}
-                </div>
+                >
+                  <span className="h-1 w-1 rounded-full bg-pure-white motion-safe:animate-ping" />
+                </button>
               </Html>
             );
           })}
@@ -167,8 +178,14 @@ export default function MotorcycleViewer3D({
           maxPolarAngle={Math.PI / 1.9}
           autoRotate={autoRotate && inView}
           autoRotateSpeed={0.8}
-          onStart={() => setAutoRotate(false)}
+          onStart={() => {
+            setAutoRotate(false);
+            // Releasing to manual control cancels the hotspot camera fly-in.
+            setActiveHotspot(null);
+          }}
         />
+
+        <CameraFocus focus={focus} controlsRef={controlsRef} />
 
         <AdaptiveDpr pixelated />
         <AdaptiveEvents />
@@ -236,6 +253,36 @@ export default function MotorcycleViewer3D({
       )}
     </div>
   );
+}
+
+/** Smoothly flies the camera + orbit target toward a focused hotspot each frame. */
+function CameraFocus({
+  focus,
+  controlsRef,
+}: {
+  focus: { pos: [number, number, number]; look: [number, number, number] } | null;
+  controlsRef: { current: OrbitControlsImpl | null };
+}) {
+  const { camera } = useThree();
+  useFrame((_, dt) => {
+    if (!focus) return;
+    const k = 3.2;
+    camera.position.set(
+      THREE.MathUtils.damp(camera.position.x, focus.pos[0], k, dt),
+      THREE.MathUtils.damp(camera.position.y, focus.pos[1], k, dt),
+      THREE.MathUtils.damp(camera.position.z, focus.pos[2], k, dt),
+    );
+    const c = controlsRef.current;
+    if (c) {
+      c.target.set(
+        THREE.MathUtils.damp(c.target.x, focus.look[0], k, dt),
+        THREE.MathUtils.damp(c.target.y, focus.look[1], k, dt),
+        THREE.MathUtils.damp(c.target.z, focus.look[2], k, dt),
+      );
+      c.update();
+    }
+  });
+  return null;
 }
 
 function ToolButton({
