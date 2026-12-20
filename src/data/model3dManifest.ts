@@ -36,7 +36,7 @@ export const authentic3dManifest: Record<string, Model3DAsset> = {
     hotspots: [
       {
         id: "headlamp",
-        position: [0.85, 0.15, 0],
+        position: [-0.85, 0.3, 0.1],
         title: { en: "Front Lighting", ar: "الإضاءة الأمامية" },
         detail: {
           en: "Round chrome-ringed headlamp with the classic cruiser fork stance.",
@@ -46,7 +46,7 @@ export const authentic3dManifest: Record<string, Model3DAsset> = {
       },
       {
         id: "engine",
-        position: [0.05, -0.25, 0],
+        position: [-0.05, -0.2, 0.15],
         title: { en: "Engine", ar: "المحرك" },
         detail: {
           en: "Air-cooled single with chrome covers and the Keeway engine casing.",
@@ -56,7 +56,7 @@ export const authentic3dManifest: Record<string, Model3DAsset> = {
       },
       {
         id: "tank",
-        position: [0.3, 0.35, 0],
+        position: [-0.2, 0.35, 0.1],
         title: { en: "Fuel Tank", ar: "خزان الوقود" },
         detail: {
           en: "Matte-black teardrop tank with the chrome 'Superlight' script badge.",
@@ -66,7 +66,7 @@ export const authentic3dManifest: Record<string, Model3DAsset> = {
       },
       {
         id: "rear",
-        position: [-0.8, 0.2, 0],
+        position: [0.8, 0.15, 0.1],
         title: { en: "Rear & Seat", ar: "المؤخرة والمقعد" },
         detail: {
           en: "Stepped cruiser seat, rear fender and round tail lamp.",
