@@ -58,7 +58,7 @@ export const authentic3dManifest: Record<string, Model3DAsset> = {
       },
       {
         id: "tank",
-        position: [-0.22, 0.44, 0],
+        position: [-0.25, 0.33, 0.14],
         title: { en: "Fuel Tank", ar: "خزان الوقود" },
         detail: {
           en: "Matte-black teardrop tank with the chrome 'Superlight' badge.",

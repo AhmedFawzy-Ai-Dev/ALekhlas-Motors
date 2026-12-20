@@ -130,11 +130,13 @@ export default function MotorcycleViewer3D({
         <Suspense fallback={null}>
           <GLBModel asset={asset} color={paint} explodeTarget={explode ? 1 : 0} />
 
-          {/* Interactive component hotspots — anchored to model-space points, fixed screen
-              size, occluded on the far side. Clicking one flies the 3D camera in to frame
-              that part (see `focus` + <CameraFocus>) and stops auto-rotation. */}
+          {/* Interactive component hotspots — small markers anchored to model-space points,
+              occluded on the far side. Clicking one flies the 3D camera in to frame that part
+              (see `focus` + <CameraFocus>) and stops auto-rotation. The focused marker itself
+              is hidden while its view is shown, until the user drags or picks another. */}
           {asset.hotspots?.map((h) => {
-            const active = activeHotspot === h.id;
+            // Hide the active marker so the framed component is seen cleanly.
+            if (activeHotspot === h.id) return null;
             return (
               <Html
                 key={h.id}
@@ -147,15 +149,11 @@ export default function MotorcycleViewer3D({
                 <button
                   type="button"
                   aria-label={lt(h.title, locale)}
-                  aria-pressed={active}
                   onClick={() => {
-                    setActiveHotspot((cur) => (cur === h.id ? null : h.id));
+                    setActiveHotspot(h.id);
                     setAutoRotate(false);
                   }}
-                  className={cn(
-                    "pointer-events-auto flex h-5 w-5 items-center justify-center rounded-full border-2 border-pure-white shadow-lg transition-transform hover:scale-150",
-                    active ? "scale-150 bg-ice-blue" : "bg-accent",
-                  )}
+                  className="pointer-events-auto flex h-4 w-4 items-center justify-center rounded-full border border-pure-white bg-accent shadow-md transition-transform hover:scale-125"
                 >
                   <span className="h-1 w-1 rounded-full bg-pure-white motion-safe:animate-ping" />
                 </button>
