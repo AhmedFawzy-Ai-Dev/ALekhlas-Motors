@@ -1,0 +1,194 @@
+/**
+ * Server-only persistence + accessors for admin content overrides.
+ *
+ * Overrides are stored as a single JSON document in `.data/content.json`
+ * (same durability model as leads: fine for a single-node showroom deploy; swap
+ * for a DB by replacing read/write). Every public server page reads the catalogue
+ * through the `get*` accessors here so admin edits appear on the live site.
+ */
+import { promises as fs } from "fs";
+import path from "path";
+import type { Motorcycle, Branch, Category, Locale } from "@/types";
+import { motorcycles as baseMotorcycles } from "@/data/motorcycles";
+import { branches as baseBranches } from "@/data/branches";
+import { categories as baseCategories } from "@/data/categories";
+import { getDictionary, type Dictionary } from "@/i18n/getDictionary";
+import {
+  type ContentOverrides,
+  CONTENT_VERSION,
+  EMPTY_OVERRIDES,
+  mergeMotorcycles,
+  mergeBranches,
+  mergeCategories,
+  applyStringOverrides,
+} from "./content";
+
+const DATA_DIR = path.join(process.cwd(), ".data");
+const FILE = path.join(DATA_DIR, "content.json");
+
+/* ----------------------------------------------------------------------- */
+/* Read / write                                                            */
+/* ----------------------------------------------------------------------- */
+
+/** Read the override document, tolerating a missing/corrupt file. */
+export async function readOverrides(): Promise<ContentOverrides> {
+  try {
+    const raw = await fs.readFile(FILE, "utf8");
+    const parsed = JSON.parse(raw) as ContentOverrides;
+    if (parsed && typeof parsed === "object") {
+      return { ...EMPTY_OVERRIDES, ...parsed, version: CONTENT_VERSION };
+    }
+  } catch {
+    /* no overrides yet */
+  }
+  return { ...EMPTY_OVERRIDES };
+}
+
+/** Atomically persist the override document (tmp file + rename). */
+async function writeOverrides(ov: ContentOverrides): Promise<void> {
+  await fs.mkdir(DATA_DIR, { recursive: true });
+  const body = JSON.stringify({ ...ov, version: CONTENT_VERSION }, null, 2);
+  const tmp = `${FILE}.${process.pid}.tmp`;
+  await fs.writeFile(tmp, body, "utf8");
+  await fs.rename(tmp, FILE);
+}
+
+/** Read-modify-write helper. */
+async function mutate(fn: (ov: ContentOverrides) => void): Promise<ContentOverrides> {
+  const ov = await readOverrides();
+  fn(ov);
+  await writeOverrides(ov);
+  return ov;
+}
+
+/* ----------------------------------------------------------------------- */
+/* Merged accessors (used by public pages)                                 */
+/* ----------------------------------------------------------------------- */
+
+export async function getMotorcycles(): Promise<Motorcycle[]> {
+  const ov = await readOverrides();
+  return mergeMotorcycles(baseMotorcycles, ov.motorcycles);
+}
+export async function getMotorcycle(slug: string): Promise<Motorcycle | undefined> {
+  return (await getMotorcycles()).find((m) => m.slug === slug);
+}
+export async function getFeaturedMotorcycles(): Promise<Motorcycle[]> {
+  return (await getMotorcycles()).filter((m) => m.featured);
+}
+export async function getRelatedMotorcycles(slug: string, limit = 3): Promise<Motorcycle[]> {
+  const all = await getMotorcycles();
+  const current = all.find((m) => m.slug === slug);
+  if (!current) return all.filter((m) => m.slug !== slug).slice(0, limit);
+  const sameCat = all.filter((m) => m.slug !== slug && m.category === current.category);
+  const rest = all.filter((m) => m.slug !== slug && m.category !== current.category);
+  return [...sameCat, ...rest].slice(0, limit);
+}
+export async function getBranches(): Promise<Branch[]> {
+  const ov = await readOverrides();
+  return mergeBranches(baseBranches, ov.branches);
+}
+export async function getCategories(): Promise<Category[]> {
+  const ov = await readOverrides();
+  return mergeCategories(baseCategories, ov.categories);
+}
+export async function getEffectiveDictionary(locale: Locale): Promise<Dictionary> {
+  const ov = await readOverrides();
+  return applyStringOverrides(getDictionary(locale), ov.strings?.[locale]);
+}
+
+/* ----------------------------------------------------------------------- */
+/* Writers — motorcycles                                                   */
+/* ----------------------------------------------------------------------- */
+
+export const patchMotorcycle = (slug: string, fields: Partial<Motorcycle>) =>
+  mutate((ov) => {
+    const m = (ov.motorcycles ??= {});
+    m.patch = { ...m.patch, [slug]: { ...m.patch?.[slug], ...fields } };
+  });
+
+export const createMotorcycle = (model: Motorcycle) =>
+  mutate((ov) => {
+    const m = (ov.motorcycles ??= {});
+    m.created = [...(m.created ?? []).filter((c) => c.slug !== model.slug), model];
+    m.hidden = (m.hidden ?? []).filter((s) => s !== model.slug);
+  });
+
+/** Hide a base model, or fully drop a created one. */
+export const deleteMotorcycle = (slug: string) =>
+  mutate((ov) => {
+    const m = (ov.motorcycles ??= {});
+    const wasCreated = (m.created ?? []).some((c) => c.slug === slug);
+    if (wasCreated) {
+      m.created = (m.created ?? []).filter((c) => c.slug !== slug);
+    } else {
+      m.hidden = Array.from(new Set([...(m.hidden ?? []), slug]));
+    }
+    if (m.patch) delete m.patch[slug];
+  });
+
+/* ----------------------------------------------------------------------- */
+/* Writers — branches                                                      */
+/* ----------------------------------------------------------------------- */
+
+export const patchBranch = (id: string, fields: Partial<Branch>) =>
+  mutate((ov) => {
+    const b = (ov.branches ??= {});
+    b.patch = { ...b.patch, [id]: { ...b.patch?.[id], ...fields } };
+  });
+
+export const createBranch = (branch: Branch) =>
+  mutate((ov) => {
+    const b = (ov.branches ??= {});
+    b.created = [...(b.created ?? []).filter((c) => c.id !== branch.id), branch];
+    b.hidden = (b.hidden ?? []).filter((s) => s !== branch.id);
+  });
+
+export const deleteBranch = (id: string) =>
+  mutate((ov) => {
+    const b = (ov.branches ??= {});
+    const wasCreated = (b.created ?? []).some((c) => c.id === id);
+    if (wasCreated) b.created = (b.created ?? []).filter((c) => c.id !== id);
+    else b.hidden = Array.from(new Set([...(b.hidden ?? []), id]));
+    if (b.patch) delete b.patch[id];
+  });
+
+/* ----------------------------------------------------------------------- */
+/* Writers — categories                                                    */
+/* ----------------------------------------------------------------------- */
+
+export const patchCategory = (id: string, fields: Partial<Category>) =>
+  mutate((ov) => {
+    const c = (ov.categories ??= {});
+    c.patch = { ...c.patch, [id]: { ...c.patch?.[id], ...fields } };
+  });
+
+export const createCategory = (category: Category) =>
+  mutate((ov) => {
+    const c = (ov.categories ??= {});
+    c.created = [...(c.created ?? []).filter((x) => x.id !== category.id), category];
+    c.hidden = (c.hidden ?? []).filter((s) => s !== category.id);
+  });
+
+export const deleteCategory = (id: string) =>
+  mutate((ov) => {
+    const c = (ov.categories ??= {});
+    const wasCreated = (c.created ?? []).some((x) => x.id === id);
+    if (wasCreated) c.created = (c.created ?? []).filter((x) => x.id !== id);
+    else c.hidden = Array.from(new Set([...(c.hidden ?? []), id]));
+    if (c.patch) delete c.patch[id];
+  });
+
+/* ----------------------------------------------------------------------- */
+/* Writers — strings                                                       */
+/* ----------------------------------------------------------------------- */
+
+export const setString = (locale: Locale, pathKey: string, value: string) =>
+  mutate((ov) => {
+    if (!ov.strings) ov.strings = {};
+    ov.strings[locale] = { ...ov.strings[locale], [pathKey]: value };
+  });
+
+export const clearString = (locale: Locale, pathKey: string) =>
+  mutate((ov) => {
+    if (ov.strings?.[locale]) delete ov.strings[locale]![pathKey];
+  });

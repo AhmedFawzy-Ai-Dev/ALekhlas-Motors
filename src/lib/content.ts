@@ -1,0 +1,112 @@
+/**
+ * Client-safe content-override model + pure merge logic for the admin CMS.
+ *
+ * The site ships a static catalogue (src/data/*). The admin can override it at
+ * runtime without touching code: overrides live in `.data/content.json` and are
+ * merged on top of the static base by the server (see content.server.ts). This
+ * file holds only the types and the pure merge functions so they are unit-
+ * testable and usable from both server and client.
+ *
+ * Design: field-level patches REPLACE a whole top-level field (so a localized
+ * object like `tagline` or an array like `availability` is swapped wholesale,
+ * never half-merged). Entities can also be created or hidden. This keeps the
+ * merge predictable and type-safe.
+ */
+import type { Motorcycle, Branch, Category, Locale } from "@/types";
+
+export const CONTENT_VERSION = 1 as const;
+
+/** Overrides for one entity kind, keyed by the entity's id/slug. */
+export interface EntityOverride<T> {
+  /** Field patches applied over the base (and over matching created) entity. */
+  patch?: Record<string, Partial<T>>;
+  /** Brand-new entities added by the admin. */
+  created?: T[];
+  /** Ids/slugs hidden from the site (base or created). */
+  hidden?: string[];
+}
+
+export interface ContentOverrides {
+  version: number;
+  motorcycles?: EntityOverride<Motorcycle>;
+  branches?: EntityOverride<Branch>;
+  categories?: EntityOverride<Category>;
+  /** Dot-path dictionary leaf overrides per locale, e.g. "nav.motorcycles". */
+  strings?: Partial<Record<Locale, Record<string, string>>>;
+}
+
+export const EMPTY_OVERRIDES: ContentOverrides = { version: CONTENT_VERSION };
+
+/** Generic base+override merge, keyed by `idOf`. Pure; preserves base order. */
+function mergeEntities<T>(
+  base: T[],
+  ov: EntityOverride<T> | undefined,
+  idOf: (t: T) => string,
+): T[] {
+  if (!ov) return base.slice();
+  const hidden = new Set(ov.hidden ?? []);
+  const patch = ov.patch ?? {};
+  const applied = (t: T): T => {
+    const p = patch[idOf(t)];
+    return p ? { ...t, ...p } : t;
+  };
+
+  const merged = base.filter((b) => !hidden.has(idOf(b))).map(applied);
+  const seen = new Set(merged.map(idOf));
+  for (const c of ov.created ?? []) {
+    const id = idOf(c);
+    if (hidden.has(id) || seen.has(id)) continue;
+    merged.push(applied(c));
+    seen.add(id);
+  }
+  return merged;
+}
+
+export function mergeMotorcycles(base: Motorcycle[], ov?: EntityOverride<Motorcycle>): Motorcycle[] {
+  return mergeEntities(base, ov, (m) => m.slug);
+}
+export function mergeBranches(base: Branch[], ov?: EntityOverride<Branch>): Branch[] {
+  return mergeEntities(base, ov, (b) => b.id);
+}
+export function mergeCategories(base: Category[], ov?: EntityOverride<Category>): Category[] {
+  return mergeEntities(base, ov, (c) => c.id);
+}
+
+/**
+ * Overlay dot-path string overrides onto a dictionary. Only replaces a leaf that
+ * already exists and is a string, so a stray/typo path can never inject new
+ * structure into the dictionary. Returns a new object; never mutates `dict`.
+ */
+export function applyStringOverrides<T>(dict: T, overrides?: Record<string, string>): T {
+  if (!overrides || Object.keys(overrides).length === 0) return dict;
+  const clone: T = structuredClone(dict);
+  for (const [path, value] of Object.entries(overrides)) {
+    const parts = path.split(".");
+    let node: unknown = clone;
+    for (let i = 0; i < parts.length - 1; i += 1) {
+      if (node && typeof node === "object" && parts[i]! in (node as Record<string, unknown>)) {
+        node = (node as Record<string, unknown>)[parts[i]!];
+      } else {
+        node = undefined;
+        break;
+      }
+    }
+    const leaf = parts[parts.length - 1]!;
+    if (node && typeof node === "object" && typeof (node as Record<string, unknown>)[leaf] === "string") {
+      (node as Record<string, unknown>)[leaf] = value;
+    }
+  }
+  return clone;
+}
+
+/** Flatten a dictionary into { "a.b.c": "leaf string" } for the string editor. */
+export function flattenStrings(obj: unknown, prefix = ""): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!obj || typeof obj !== "object") return out;
+  for (const [k, v] of Object.entries(obj as Record<string, unknown>)) {
+    const path = prefix ? `${prefix}.${k}` : k;
+    if (typeof v === "string") out[path] = v;
+    else if (v && typeof v === "object" && !Array.isArray(v)) Object.assign(out, flattenStrings(v, path));
+  }
+  return out;
+}
