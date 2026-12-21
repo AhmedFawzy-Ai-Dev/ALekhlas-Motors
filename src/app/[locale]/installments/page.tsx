@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import type { Locale } from "@/types";
 import { isLocale } from "@/i18n/config";
-import { getEffectiveDictionary, getMotorcycles } from "@/lib/content.server";
+import { getEffectiveDictionary, getMotorcycles, getBranches } from "@/lib/content.server";
 import { buildPageMetadata } from "@/lib/seo";
 import { InstallmentCalculator } from "@/components/calculator/InstallmentCalculator";
 
@@ -29,7 +29,7 @@ export default async function InstallmentsPage({
 }) {
   if (!isLocale(params.locale)) notFound();
   const locale: Locale = params.locale;
-  const [dict, motorcycles] = await Promise.all([getEffectiveDictionary(locale), getMotorcycles()]);
+  const [dict, motorcycles, branches] = await Promise.all([getEffectiveDictionary(locale), getMotorcycles(), getBranches()]);
   const initialModel = searchParams.model && motorcycles.some((m) => m.slug === searchParams.model) ? searchParams.model : undefined;
 
   return (
@@ -42,7 +42,7 @@ export default async function InstallmentsPage({
         </div>
       </section>
 
-      <InstallmentCalculator locale={locale} dict={dict} initialModel={initialModel} motorcycles={motorcycles} />
+      <InstallmentCalculator locale={locale} dict={dict} initialModel={initialModel} motorcycles={motorcycles} branches={branches} />
     </>
   );
 }

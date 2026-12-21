@@ -2,12 +2,12 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useId, useState } from "react";
-import type { Locale } from "@/types";
+import type { Branch, Locale, Motorcycle } from "@/types";
 import type { Dictionary } from "@/i18n/getDictionary";
 import { cn } from "@/lib/cn";
 import { lt } from "@/lib/localize";
-import { motorcycles } from "@/data/motorcycles";
-import { branches } from "@/data/branches";
+import { motorcycles as staticMotorcycles } from "@/data/motorcycles";
+import { branches as staticBranches } from "@/data/branches";
 import { Icon } from "@/components/ui/Icon";
 import { Button } from "@/components/ui/Button";
 
@@ -20,6 +20,8 @@ export function InquiryModal({
   dict,
   defaultTab = "installment",
   defaultModel,
+  motorcycles = staticMotorcycles,
+  branches = staticBranches,
 }: {
   open: boolean;
   onClose: () => void;
@@ -27,6 +29,8 @@ export function InquiryModal({
   dict: Dictionary;
   defaultTab?: Tab;
   defaultModel?: string;
+  motorcycles?: Motorcycle[];
+  branches?: Branch[];
 }) {
   const uid = useId();
   const [tab, setTab] = useState<Tab>(defaultTab);

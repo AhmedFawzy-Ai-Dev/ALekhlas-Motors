@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { Locale } from "@/types";
+import type { Branch, Locale, Motorcycle } from "@/types";
 import type { Dictionary } from "@/i18n/getDictionary";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
@@ -12,11 +12,15 @@ export function DetailActions({
   dict,
   slug,
   modelName,
+  motorcycles,
+  branches,
 }: {
   locale: Locale;
   dict: Dictionary;
   slug: string;
   modelName: string;
+  motorcycles?: Motorcycle[];
+  branches?: Branch[];
 }) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"cash" | "installment">("installment");
@@ -57,7 +61,7 @@ export function DetailActions({
         </Button>
       </div>
 
-      <InquiryModal open={open} onClose={() => setOpen(false)} locale={locale} dict={dict} defaultTab={tab} defaultModel={slug} />
+      <InquiryModal open={open} onClose={() => setOpen(false)} locale={locale} dict={dict} defaultTab={tab} defaultModel={slug} motorcycles={motorcycles} branches={branches} />
     </div>
   );
 }

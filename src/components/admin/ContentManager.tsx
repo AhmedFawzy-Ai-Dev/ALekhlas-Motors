@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { Branch, Category, Locale, Motorcycle, StockStatus } from "@/types";
+import type { Branch, Category, ColorOption, Locale, Motorcycle, SpecGroup, StockStatus, StoryChapter } from "@/types";
 import type { ContentOverrides } from "@/lib/content";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { cn } from "@/lib/cn";
@@ -40,6 +40,7 @@ const DICT = {
     newModel: "New model", newBranch: "New branch", newCategory: "New category",
     custom: "Custom", modified: "Edited",
     f: { name: "Name", slug: "Slug (url)", brand: "Brand", category: "Category", cash: "Cash price (EGP)", monthly: "Monthly (EGP)", status: "Stock", featured: "Featured on home", popularity: "Popularity (0–100)", tagline: "Tagline", engine: "Engine label", city: "City", icon: "Icon name", en: "English", ar: "العربية", availability: "Availability by branch" },
+    sec: { colors: "Colours", specs: "Specifications", story: "Story / highlights", addColor: "Add colour", addGroup: "Add spec group", addItem: "Add row", addChapter: "Add chapter", group: "Group title", item: "Spec row", label: "Label", value: "Value", component: "Component", title: "Title", body: "Text", hex: "Colour hex", remove: "Remove", empty: "None yet." },
     err: "Something went wrong.", required: "Fill the required fields.",
     overridden: "overrides", clearAll: "Showing overridden only", onlyOverrides: "Only edited",
   },
@@ -53,6 +54,7 @@ const DICT = {
     newModel: "موديل جديد", newBranch: "فرع جديد", newCategory: "فئة جديدة",
     custom: "مُضاف", modified: "مُعدّل",
     f: { name: "الاسم", slug: "المعرّف (الرابط)", brand: "الماركة", category: "الفئة", cash: "سعر الكاش (ج.م)", monthly: "القسط الشهري (ج.م)", status: "المخزون", featured: "مميّز في الصفحة الرئيسية", popularity: "الشهرة (0–100)", tagline: "الوصف المختصر", engine: "وصف المحرك", city: "المدينة", icon: "اسم الأيقونة", en: "English", ar: "العربية", availability: "التوفّر حسب الفرع" },
+    sec: { colors: "الألوان", specs: "المواصفات", story: "القصة / المميزات", addColor: "إضافة لون", addGroup: "إضافة مجموعة مواصفات", addItem: "إضافة صف", addChapter: "إضافة فصل", group: "عنوان المجموعة", item: "صف مواصفة", label: "التسمية", value: "القيمة", component: "الجزء", title: "العنوان", body: "النص", hex: "كود اللون", remove: "حذف", empty: "لا يوجد بعد." },
     err: "حصل خطأ.", required: "املأ الحقول المطلوبة.",
     overridden: "تعديلات", clearAll: "المعدّلة فقط", onlyOverrides: "المعدّلة فقط",
   },
@@ -452,6 +454,9 @@ function ModelForm({
   const [tagAr, setTagAr] = useState(model?.tagline.ar ?? "");
   const [engEn, setEngEn] = useState(model?.engineLabel.en ?? "");
   const [engAr, setEngAr] = useState(model?.engineLabel.ar ?? "");
+  const [colors, setColors] = useState<ColorOption[]>(model?.colors ?? []);
+  const [specs, setSpecs] = useState<SpecGroup[]>(model?.specGroups ?? []);
+  const [story, setStory] = useState<StoryChapter[]>(model?.story ?? []);
   const [busy, setBusy] = useState(false);
 
   const save = async () => {
@@ -467,6 +472,9 @@ function ModelForm({
       popularity: Number(popularity),
       tagline: { en: tagEn, ar: tagAr },
       engineLabel: { en: engEn, ar: engAr },
+      colors,
+      specGroups: specs,
+      story,
     };
     const ok = isNew
       ? await post({ action: "createMotorcycle", model: { ...fields, slug: slug || name } })
@@ -539,11 +547,132 @@ function ModelForm({
         <input type="checkbox" checked={featured} onChange={(e) => setFeatured(e.target.checked)} />
         {t.f.featured}
       </label>
+
+      <ColorsEditor t={t} value={colors} onChange={setColors} />
+      <SpecsEditor t={t} value={specs} onChange={setSpecs} />
+      <StoryEditor t={t} value={story} onChange={setStory} />
+
       <div className="flex items-center gap-gutter-xs">
         <SaveBtn onClick={() => void save()} disabled={busy || !name} label={isNew ? t.create : t.save} />
         <GhostBtn onClick={onDone} label={t.cancel} />
       </div>
     </Card>
+  );
+}
+
+/* ----------------------------------------------------------------------- */
+/* Deep model editors: colours, spec groups, story chapters                */
+/* ----------------------------------------------------------------------- */
+
+function Section({ title, onAdd, addLabel, empty, children }: { title: string; onAdd: () => void; addLabel: string; empty?: boolean; children: React.ReactNode }) {
+  return (
+    <fieldset className="flex flex-col gap-gutter-sm rounded-md border border-outline-variant/70 p-gutter-sm">
+      <div className="flex items-center justify-between">
+        <legend className="font-title text-label-md text-on-surface">{title}</legend>
+        <GhostBtn onClick={onAdd} label={addLabel} icon="Plus" />
+      </div>
+      {children}
+    </fieldset>
+  );
+}
+
+function RemoveBtn({ onClick, label }: { onClick: () => void; label: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-outline-variant text-on-surface-variant hover:border-error hover:text-error"
+    >
+      <Icon name="Trash" className="h-3.5 w-3.5" />
+    </button>
+  );
+}
+
+function ColorsEditor({ t, value, onChange }: { t: TT; value: ColorOption[]; onChange: (v: ColorOption[]) => void }) {
+  const set = (i: number, patch: Partial<ColorOption>) => onChange(value.map((c, j) => (j === i ? { ...c, ...patch } : c)));
+  const add = () => onChange([...value, { id: `c${value.length + 1}`, name: { en: "", ar: "" }, hex: "#111111" }]);
+  return (
+    <Section title={t.sec.colors} onAdd={add} addLabel={t.sec.addColor}>
+      {value.length === 0 && <p className={labelCls}>{t.sec.empty}</p>}
+      {value.map((c, i) => (
+        <div key={i} className="flex flex-wrap items-center gap-gutter-xs">
+          <input type="color" value={/^#[0-9a-fA-F]{6}$/.test(c.hex) ? c.hex : "#111111"} onChange={(e) => set(i, { hex: e.target.value })} className="h-9 w-9 shrink-0 rounded border border-outline-variant bg-surface" aria-label={t.sec.hex} />
+          <input className={cn(inputCls, "w-40")} placeholder={t.f.en} value={c.name.en} onChange={(e) => set(i, { name: { ...c.name, en: e.target.value } })} />
+          <input className={cn(inputCls, "w-40")} dir="rtl" placeholder={t.f.ar} value={c.name.ar} onChange={(e) => set(i, { name: { ...c.name, ar: e.target.value } })} />
+          <label className="flex items-center gap-1 font-label text-label-sm text-on-surface-variant">
+            <input type="checkbox" checked={Boolean(c.border)} onChange={(e) => set(i, { border: e.target.checked })} />
+            border
+          </label>
+          <RemoveBtn onClick={() => onChange(value.filter((_, j) => j !== i))} label={t.sec.remove} />
+        </div>
+      ))}
+    </Section>
+  );
+}
+
+function SpecsEditor({ t, value, onChange }: { t: TT; value: SpecGroup[]; onChange: (v: SpecGroup[]) => void }) {
+  const setGroup = (i: number, patch: Partial<SpecGroup>) => onChange(value.map((g, j) => (j === i ? { ...g, ...patch } : g)));
+  const addGroup = () => onChange([...value, { title: { en: "", ar: "" }, icon: "Info", items: [] }]);
+  return (
+    <Section title={t.sec.specs} onAdd={addGroup} addLabel={t.sec.addGroup}>
+      {value.length === 0 && <p className={labelCls}>{t.sec.empty}</p>}
+      {value.map((g, i) => {
+        const setItem = (k: number, patch: Partial<SpecGroup["items"][number]>) =>
+          setGroup(i, { items: g.items.map((it, m) => (m === k ? { ...it, ...patch } : it)) });
+        return (
+          <div key={i} className="flex flex-col gap-gutter-xs rounded border border-outline-variant/70 bg-surface-container-low p-gutter-sm">
+            <div className="flex flex-wrap items-center gap-gutter-xs">
+              <input className={cn(inputCls, "w-44")} placeholder={`${t.sec.group} (${t.f.en})`} value={g.title.en} onChange={(e) => setGroup(i, { title: { ...g.title, en: e.target.value } })} />
+              <input className={cn(inputCls, "w-44")} dir="rtl" placeholder={`${t.sec.group} (${t.f.ar})`} value={g.title.ar} onChange={(e) => setGroup(i, { title: { ...g.title, ar: e.target.value } })} />
+              <input className={cn(inputCls, "w-28")} dir="ltr" placeholder={t.f.icon} value={g.icon} onChange={(e) => setGroup(i, { icon: e.target.value })} />
+              <RemoveBtn onClick={() => onChange(value.filter((_, j) => j !== i))} label={t.sec.remove} />
+            </div>
+            {g.items.map((it, k) => (
+              <div key={k} className="flex flex-wrap items-center gap-gutter-xs ps-gutter-sm">
+                <input className={cn(inputCls, "w-32")} placeholder={`${t.sec.label} (${t.f.en})`} value={it.label.en} onChange={(e) => setItem(k, { label: { ...it.label, en: e.target.value } })} />
+                <input className={cn(inputCls, "w-32")} dir="rtl" placeholder={`${t.sec.label} (${t.f.ar})`} value={it.label.ar} onChange={(e) => setItem(k, { label: { ...it.label, ar: e.target.value } })} />
+                <input className={cn(inputCls, "w-32")} placeholder={`${t.sec.value} (${t.f.en})`} value={it.value.en} onChange={(e) => setItem(k, { value: { ...it.value, en: e.target.value } })} />
+                <input className={cn(inputCls, "w-32")} dir="rtl" placeholder={`${t.sec.value} (${t.f.ar})`} value={it.value.ar} onChange={(e) => setItem(k, { value: { ...it.value, ar: e.target.value } })} />
+                <RemoveBtn onClick={() => setGroup(i, { items: g.items.filter((_, m) => m !== k) })} label={t.sec.remove} />
+              </div>
+            ))}
+            <div className="ps-gutter-sm">
+              <GhostBtn onClick={() => setGroup(i, { items: [...g.items, { label: { en: "", ar: "" }, value: { en: "", ar: "" } }] })} label={t.sec.addItem} icon="Plus" />
+            </div>
+          </div>
+        );
+      })}
+    </Section>
+  );
+}
+
+function StoryEditor({ t, value, onChange }: { t: TT; value: StoryChapter[]; onChange: (v: StoryChapter[]) => void }) {
+  const set = (i: number, patch: Partial<StoryChapter>) => onChange(value.map((c, j) => (j === i ? { ...c, ...patch } : c)));
+  const add = () =>
+    onChange([...value, { id: `chapter-${value.length + 1}`, component: { en: "", ar: "" }, title: { en: "", ar: "" }, body: { en: "", ar: "" }, icon: "Info" }]);
+  return (
+    <Section title={t.sec.story} onAdd={add} addLabel={t.sec.addChapter}>
+      {value.length === 0 && <p className={labelCls}>{t.sec.empty}</p>}
+      {value.map((c, i) => (
+        <div key={i} className="flex flex-col gap-gutter-xs rounded border border-outline-variant/70 bg-surface-container-low p-gutter-sm">
+          <div className="flex flex-wrap items-center gap-gutter-xs">
+            <input className={cn(inputCls, "w-36")} placeholder={`${t.sec.component} (${t.f.en})`} value={c.component.en} onChange={(e) => set(i, { component: { ...c.component, en: e.target.value } })} />
+            <input className={cn(inputCls, "w-36")} dir="rtl" placeholder={`${t.sec.component} (${t.f.ar})`} value={c.component.ar} onChange={(e) => set(i, { component: { ...c.component, ar: e.target.value } })} />
+            <input className={cn(inputCls, "w-28")} dir="ltr" placeholder={t.f.icon} value={c.icon} onChange={(e) => set(i, { icon: e.target.value })} />
+            <RemoveBtn onClick={() => onChange(value.filter((_, j) => j !== i))} label={t.sec.remove} />
+          </div>
+          <div className="flex flex-wrap items-center gap-gutter-xs">
+            <input className={cn(inputCls, "w-44")} placeholder={`${t.sec.title} (${t.f.en})`} value={c.title.en} onChange={(e) => set(i, { title: { ...c.title, en: e.target.value } })} />
+            <input className={cn(inputCls, "w-44")} dir="rtl" placeholder={`${t.sec.title} (${t.f.ar})`} value={c.title.ar} onChange={(e) => set(i, { title: { ...c.title, ar: e.target.value } })} />
+          </div>
+          <div className="grid grid-cols-1 gap-gutter-xs sm:grid-cols-2">
+            <textarea className={cn(inputCls, "min-h-16 resize-y")} placeholder={`${t.sec.body} (${t.f.en})`} value={c.body.en} onChange={(e) => set(i, { body: { ...c.body, en: e.target.value } })} />
+            <textarea className={cn(inputCls, "min-h-16 resize-y")} dir="rtl" placeholder={`${t.sec.body} (${t.f.ar})`} value={c.body.ar} onChange={(e) => set(i, { body: { ...c.body, ar: e.target.value } })} />
+          </div>
+        </div>
+      ))}
+    </Section>
   );
 }
 

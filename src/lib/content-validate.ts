@@ -14,6 +14,7 @@ import type {
   ColorOption,
   BranchAvailability,
   SpecGroup,
+  StoryChapter,
 } from "@/types";
 
 export const STOCK_STATUSES: readonly StockStatus[] = ["in-stock", "limited", "new-arrival", "sold-out"];
@@ -110,6 +111,20 @@ function sanitizeSpecGroups(raw: unknown): SpecGroup[] {
   });
 }
 
+function sanitizeStory(raw: unknown): StoryChapter[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, 12).map((c, i) => {
+    const o = (c ?? {}) as Record<string, unknown>;
+    return {
+      id: toId(o.id) || `chapter-${i + 1}`,
+      component: loc(o.component, 80),
+      title: loc(o.title, 120),
+      body: loc(o.body, 600),
+      icon: str(o.icon, 40) || "Info",
+    };
+  });
+}
+
 /* ----------------------------------------------------------------------- */
 /* Motorcycles                                                             */
 /* ----------------------------------------------------------------------- */
@@ -146,6 +161,7 @@ export function sanitizeMotorcyclePatch(raw: Record<string, unknown>, refs: Refs
   if ("colors" in raw) out.colors = sanitizeColors(raw.colors);
   if ("availability" in raw) out.availability = sanitizeAvailability(raw.availability, refs.branchIds);
   if ("specGroups" in raw) out.specGroups = sanitizeSpecGroups(raw.specGroups);
+  if ("story" in raw) out.story = sanitizeStory(raw.story);
   return out;
 }
 

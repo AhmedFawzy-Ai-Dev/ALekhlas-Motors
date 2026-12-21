@@ -6,6 +6,7 @@ import { isLocale } from "@/i18n/config";
 import {
   getEffectiveDictionary,
   getMotorcycle,
+  getMotorcycles,
   getRelatedMotorcycles,
   getBranches,
   getCategories,
@@ -43,12 +44,13 @@ export async function generateMetadata({ params }: { params: { locale: string; s
 export default async function MotorcycleDetailsPage({ params }: { params: { locale: string; slug: string } }) {
   if (!isLocale(params.locale)) notFound();
   const locale: Locale = params.locale;
-  const [dict, m, branchList, categories, related] = await Promise.all([
+  const [dict, m, branchList, categories, related, allMotorcycles] = await Promise.all([
     getEffectiveDictionary(locale),
     getMotorcycle(params.slug),
     getBranches(),
     getCategories(),
     getRelatedMotorcycles(params.slug, 3),
+    getMotorcycles(),
   ]);
   if (!m) notFound();
 
@@ -149,7 +151,7 @@ export default async function MotorcycleDetailsPage({ params }: { params: { loca
               })}
             </div>
 
-            <DetailActions locale={locale} dict={dict} slug={m.slug} modelName={m.name} />
+            <DetailActions locale={locale} dict={dict} slug={m.slug} modelName={m.name} motorcycles={allMotorcycles} branches={branchList} />
           </div>
         </div>
       </section>
