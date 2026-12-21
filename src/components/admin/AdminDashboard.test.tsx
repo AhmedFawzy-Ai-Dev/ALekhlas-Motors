@@ -9,10 +9,15 @@ vi.mock("@/components/product/ProductImage", () => ({
 }));
 
 import { AdminDashboard, type AdminModel, type AdminStrings } from "./AdminDashboard";
+import type { CatalogStats } from "@/lib/dashboard";
 
 // Every string resolves to its own key name, so assertions read naturally and the
-// test never has to track the real dictionary.
-const t = new Proxy({}, { get: (_t, prop) => String(prop) }) as unknown as AdminStrings;
+// test never has to track the real dictionary. `dash` is a nested string-proxy.
+const dash = new Proxy({}, { get: (_t, prop) => String(prop) });
+const t = new Proxy(
+  {},
+  { get: (_t, prop) => (prop === "dash" ? dash : String(prop)) },
+) as unknown as AdminStrings;
 
 const models: AdminModel[] = [
   {
@@ -24,6 +29,34 @@ const models: AdminModel[] = [
     angles: [{ id: "front", label: "Front" }],
   },
 ];
+
+const catalog: CatalogStats = {
+  totalModels: 1,
+  totalBrands: 1,
+  totalColors: 1,
+  featuredCount: 0,
+  priceMin: 100000,
+  priceMax: 100000,
+  priceAvg: 100000,
+  monthlyAvg: 4000,
+  stock: { "in-stock": 1, limited: 0, "new-arrival": 0, "sold-out": 0 },
+  inStockTotal: 1,
+  byCategory: [{ id: "naked", label: "Naked", count: 1 }],
+  byBranchAvailable: [{ id: "cairo", label: "Cairo", count: 1 }],
+  models: [
+    {
+      slug: "z250",
+      name: "Haojiang Z250",
+      brandId: "haojiang",
+      brand: "Haojiang",
+      category: "naked",
+      cashPriceEGP: 100000,
+      monthlyEstimateEGP: 4000,
+      status: "in-stock",
+      popularity: 10,
+    },
+  ],
+};
 
 const lead = {
   id: "inq_1",
@@ -61,6 +94,7 @@ function renderDashboard() {
   render(
     <AdminDashboard
       models={models}
+      catalog={catalog}
       has3d={{}}
       modelNames={{ z250: "Haojiang Z250" }}
       branchNames={{ cairo: "Cairo" }}
@@ -68,6 +102,11 @@ function renderDashboard() {
       t={t}
     />,
   );
+}
+
+/** The leads panel now lives behind the "Leads" tab — switch to it first. */
+async function openLeadsTab() {
+  await userEvent.click(screen.getByRole("button", { name: /tabLeads/ }));
 }
 
 beforeEach(() => {
@@ -88,6 +127,7 @@ describe("AdminDashboard — leads panel", () => {
   it("shows the token hint and no leads before a token is entered", async () => {
     installFetch();
     renderDashboard();
+    await openLeadsTab();
     expect(await screen.findByText("inquiriesHint")).toBeInTheDocument();
     expect(screen.queryByText("Mona")).toBeNull();
   });
@@ -96,6 +136,7 @@ describe("AdminDashboard — leads panel", () => {
     localStorage.setItem("alekhlas_admin_token", "secret");
     installFetch();
     renderDashboard();
+    await openLeadsTab();
 
     expect(await screen.findByText("Mona")).toBeInTheDocument();
     expect(screen.getByText("statusNew")).toBeInTheDocument();
@@ -107,6 +148,7 @@ describe("AdminDashboard — leads panel", () => {
     localStorage.setItem("alekhlas_admin_token", "secret");
     const fetchMock = installFetch();
     renderDashboard();
+    await openLeadsTab();
 
     await userEvent.click(await screen.findByRole("button", { name: "markContacted" }));
 

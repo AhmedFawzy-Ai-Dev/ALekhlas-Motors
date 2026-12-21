@@ -6,8 +6,10 @@ import { getDictionary } from "@/i18n/getDictionary";
 import { motorcycles } from "@/data/motorcycles";
 import { brandName } from "@/data/brands";
 import { branches } from "@/data/branches";
+import { categories } from "@/data/categories";
 import { lt } from "@/lib/localize";
 import { authentic3dManifest } from "@/data/model3dManifest";
+import { buildCatalogStats } from "@/lib/dashboard";
 import { AdminDashboard, type AdminModel, type AdminStrings } from "@/components/admin/AdminDashboard";
 
 export const metadata: Metadata = { title: "Media Manager", robots: { index: false } };
@@ -78,11 +80,15 @@ export default function AdminPage({ params }: { params: { locale: string } }) {
     statusUpdated: dict.admin.statusUpdated,
     leadDeleted: dict.admin.leadDeleted,
     actionError: dict.admin.actionError,
+    dash: dict.admin.dash,
   };
+
+  const catalog = buildCatalogStats(motorcycles, branches, categories, locale);
 
   return (
     <AdminDashboard
       models={models}
+      catalog={catalog}
       has3d={has3d}
       modelNames={modelNames}
       branchNames={branchNames}

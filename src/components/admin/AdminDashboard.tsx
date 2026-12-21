@@ -13,6 +13,9 @@ import {
 } from "@/lib/uploads";
 import type { Inquiry, InquiryStatus } from "@/lib/inquiries";
 import { invalidateUploadsIndex } from "@/components/product/ProductImage";
+import { DashboardOverview, type DashStrings } from "./DashboardOverview";
+import type { CatalogStats } from "@/lib/dashboard";
+import type { Locale } from "@/types";
 
 export interface AdminModel {
   brandId: string;
@@ -66,6 +69,7 @@ export interface AdminStrings {
   statusUpdated: string;
   leadDeleted: string;
   actionError: string;
+  dash: DashStrings;
 }
 
 const TOKEN_STORAGE_KEY = "alekhlas_admin_token";
@@ -74,6 +78,7 @@ type Toast = { kind: "ok" | "err"; text: string } | null;
 
 export function AdminDashboard({
   models,
+  catalog,
   has3d,
   modelNames,
   branchNames,
@@ -81,12 +86,14 @@ export function AdminDashboard({
   t,
 }: {
   models: AdminModel[];
+  catalog: CatalogStats;
   has3d: Record<string, boolean>;
   modelNames: Record<string, string>;
   branchNames: Record<string, string>;
   locale: string;
   t: AdminStrings;
 }) {
+  const [view, setView] = useState<"overview" | "leads" | "media">("overview");
   const [token, setToken] = useState("");
   const [index, setIndex] = useState<UploadsIndex>({});
   const [modelIndex, setModelIndex] = useState<ModelsIndex>({});
@@ -410,7 +417,51 @@ export function AdminDashboard({
           <p className="font-body text-body-sm text-on-surface-variant">{t.tokenHint}</p>
         </div>
 
+        {/* View tabs */}
+        <div className="flex gap-gutter-xs rounded-md border border-outline-variant bg-surface-container p-1">
+          {(
+            [
+              { id: "overview", label: t.dash.tabOverview, icon: "Gauge" },
+              { id: "leads", label: t.dash.tabLeads, icon: "MessageCircle" },
+              { id: "media", label: t.dash.tabMedia, icon: "ImageIcon" },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setView(tab.id)}
+              aria-pressed={view === tab.id}
+              className={cn(
+                "inline-flex flex-1 items-center justify-center gap-gutter-xs rounded px-gutter-md py-2 font-label text-label-md transition-colors",
+                view === tab.id
+                  ? "bg-primary text-on-primary"
+                  : "text-on-surface-variant hover:bg-surface-container-low",
+              )}
+            >
+              <Icon name={tab.icon} className="h-4 w-4" />
+              <span>
+                {tab.label}
+                {tab.id === "leads" && inquiries ? ` · ${inquiries.length}` : ""}
+              </span>
+            </button>
+          ))}
+        </div>
+
+        {view === "overview" && (
+          <DashboardOverview
+            catalog={catalog}
+            leads={inquiries}
+            loading={loadingInq}
+            tokenPresent={token.length > 0}
+            modelNames={modelNames}
+            branchNames={branchNames}
+            locale={locale as Locale}
+            t={t.dash}
+          />
+        )}
+
         {/* Customer inquiries (leads) */}
+        {view === "leads" && (
         <div className="flex flex-col gap-gutter-md rounded-md border border-outline-variant bg-surface-container p-gutter-lg">
           <div className="flex items-center justify-between gap-gutter-sm">
             <h2 className="font-title text-title-md text-on-surface">
@@ -516,8 +567,10 @@ export function AdminDashboard({
             </ul>
           )}
         </div>
+        )}
 
         {/* Model media matrix */}
+        {view === "media" && (
         <div className="grid grid-cols-1 gap-gutter-lg md:grid-cols-2">
           {models.map((m) => (
             <ModelCard
@@ -538,6 +591,7 @@ export function AdminDashboard({
             />
           ))}
         </div>
+        )}
       </div>
 
       {toast && (
