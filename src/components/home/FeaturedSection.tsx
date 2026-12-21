@@ -1,11 +1,19 @@
-import type { Locale } from "@/types";
+import type { Locale, Motorcycle } from "@/types";
 import type { Dictionary } from "@/i18n/getDictionary";
 import { featuredMotorcycles } from "@/data/motorcycles";
 import { Reveal } from "@/components/motion/Reveal";
 import { MotorcycleGrid } from "@/components/product/MotorcycleGrid";
 
-export function FeaturedSection({ locale, dict }: { locale: Locale; dict: Dictionary }) {
-  const items = featuredMotorcycles();
+export function FeaturedSection({
+  locale,
+  dict,
+  items,
+}: {
+  locale: Locale;
+  dict: Dictionary;
+  items?: Motorcycle[];
+}) {
+  const featured = items ?? featuredMotorcycles();
   return (
     <section id="featured" className="bg-surface py-section-lg">
       <div className="mx-auto flex max-w-7xl flex-col gap-gutter-xl px-page-margin-mobile sm:px-page-margin-desktop">
@@ -24,7 +32,7 @@ export function FeaturedSection({ locale, dict }: { locale: Locale; dict: Dictio
           </div>
         </Reveal>
 
-        <MotorcycleGrid items={items} locale={locale} dict={dict} priorityCount={3} />
+        <MotorcycleGrid items={featured} locale={locale} dict={dict} priorityCount={3} />
       </div>
     </section>
   );

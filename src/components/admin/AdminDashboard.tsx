@@ -14,6 +14,7 @@ import {
 import type { Inquiry, InquiryStatus } from "@/lib/inquiries";
 import { invalidateUploadsIndex } from "@/components/product/ProductImage";
 import { DashboardOverview, type DashStrings } from "./DashboardOverview";
+import { ContentManager } from "./ContentManager";
 import type { CatalogStats } from "@/lib/dashboard";
 import type { Locale } from "@/types";
 
@@ -93,7 +94,7 @@ export function AdminDashboard({
   locale: string;
   t: AdminStrings;
 }) {
-  const [view, setView] = useState<"overview" | "leads" | "media">("overview");
+  const [view, setView] = useState<"overview" | "content" | "leads" | "media">("overview");
   const [token, setToken] = useState("");
   const [index, setIndex] = useState<UploadsIndex>({});
   const [modelIndex, setModelIndex] = useState<ModelsIndex>({});
@@ -422,6 +423,7 @@ export function AdminDashboard({
           {(
             [
               { id: "overview", label: t.dash.tabOverview, icon: "Gauge" },
+              { id: "content", label: locale === "ar" ? "المحتوى" : "Content", icon: "SlidersHorizontal" },
               { id: "leads", label: t.dash.tabLeads, icon: "MessageCircle" },
               { id: "media", label: t.dash.tabMedia, icon: "ImageIcon" },
             ] as const
@@ -457,6 +459,14 @@ export function AdminDashboard({
             branchNames={branchNames}
             locale={locale as Locale}
             t={t.dash}
+          />
+        )}
+
+        {view === "content" && (
+          <ContentManager
+            token={token}
+            locale={locale as Locale}
+            onToast={(kind, text) => setToast({ kind: kind === "ok" ? "ok" : "err", text })}
           />
         )}
 

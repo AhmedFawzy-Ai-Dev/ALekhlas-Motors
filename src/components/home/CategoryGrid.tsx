@@ -1,14 +1,22 @@
 import Link from "next/link";
-import type { Locale } from "@/types";
+import type { Category, Locale } from "@/types";
 import type { Dictionary } from "@/i18n/getDictionary";
-import { categories } from "@/data/categories";
+import { categories as staticCategories } from "@/data/categories";
 import { lt } from "@/lib/localize";
 import { Reveal } from "@/components/motion/Reveal";
 import { StaggerGroup, StaggerItem } from "@/components/motion/Stagger";
 import { AeroCurve } from "@/components/cinematic/AeroShapes";
 import { Icon, type IconName } from "@/components/ui/Icon";
 
-export function CategoryGrid({ locale, dict }: { locale: Locale; dict: Dictionary }) {
+export function CategoryGrid({
+  locale,
+  dict,
+  categories = staticCategories,
+}: {
+  locale: Locale;
+  dict: Dictionary;
+  categories?: Category[];
+}) {
   return (
     <section id="categories" className="relative overflow-hidden bg-surface py-section-lg">
       <AeroCurve className="-top-12 ltr:right-0 rtl:left-0 h-64 w-2/3 opacity-40 rtl:-scale-x-100" />

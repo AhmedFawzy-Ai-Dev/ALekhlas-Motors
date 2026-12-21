@@ -5,6 +5,7 @@ import { Barlow_Condensed, Manrope, Cairo } from "next/font/google";
 import type { Locale } from "@/types";
 import { dir, isLocale, locales } from "@/i18n/config";
 import { getDictionary } from "@/i18n/getDictionary";
+import { getEffectiveDictionary, getMotorcycles } from "@/lib/content.server";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { MobileNav } from "@/components/layout/MobileNav";
@@ -47,6 +48,9 @@ const arabic = Cairo({
   display: "swap",
 });
 
+// Content is admin-editable at runtime (.data/content.json), so render on demand.
+export const dynamic = "force-dynamic";
+
 export function generateStaticParams() {
   return locales.map((locale) => ({ locale }));
 }
@@ -57,7 +61,7 @@ export async function generateMetadata({
   params: { locale: string };
 }): Promise<Metadata> {
   const locale: Locale = isLocale(params.locale) ? params.locale : "en";
-  const dict = getDictionary(locale);
+  const dict = await getEffectiveDictionary(locale);
   return {
     metadataBase: new URL("https://alekhlasmotors.eg"),
     title: { default: dict.meta.title, template: `%s · ${dict.brand.name}` },
@@ -108,7 +112,7 @@ function orgJsonLd(dict: ReturnType<typeof getDictionary>) {
   };
 }
 
-export default function LocaleLayout({
+export default async function LocaleLayout({
   children,
   params,
 }: {
@@ -117,7 +121,7 @@ export default function LocaleLayout({
 }) {
   if (!isLocale(params.locale)) notFound();
   const locale: Locale = params.locale;
-  const dict = getDictionary(locale);
+  const [dict, catalog] = await Promise.all([getEffectiveDictionary(locale), getMotorcycles()]);
 
   return (
     <html
@@ -143,14 +147,14 @@ export default function LocaleLayout({
 
         <div id="site-shell" className="flex min-h-screen flex-col">
           <SmoothScroll>
-            <Header locale={locale} dict={dict} />
+            <Header locale={locale} dict={dict} motorcycles={catalog} />
             <main id="main" className="flex-1 pb-16 lg:pb-0">
               {children}
             </main>
             <Footer locale={locale} dict={dict} />
           </SmoothScroll>
           <MobileNav locale={locale} dict={dict} />
-          <CompareBar locale={locale} dict={dict} />
+          <CompareBar locale={locale} dict={dict} motorcycles={catalog} />
           <Toaster />
         </div>
       </body>

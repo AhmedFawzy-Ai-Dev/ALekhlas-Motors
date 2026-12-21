@@ -3,12 +3,12 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import Link from "next/link";
-import type { Locale } from "@/types";
+import type { Locale, Motorcycle } from "@/types";
 import type { Dictionary } from "@/i18n/getDictionary";
 import { cn } from "@/lib/cn";
 import { lt } from "@/lib/localize";
 import { COMPARE_MAX, useShowroomStore } from "@/store/useShowroomStore";
-import { getMotorcycle } from "@/data/motorcycles";
+import { motorcycles as staticMotorcycles } from "@/data/motorcycles";
 import { brandName } from "@/data/brands";
 import { getCategory } from "@/data/categories";
 import { formatEGP, formatMonthly } from "@/lib/format";
@@ -18,14 +18,23 @@ import { Button } from "@/components/ui/Button";
 import { StatusBadge } from "@/components/ui/Badge";
 import { ProductImage } from "./ProductImage";
 
-export function CompareBar({ locale, dict }: { locale: Locale; dict: Dictionary }) {
+export function CompareBar({
+  locale,
+  dict,
+  motorcycles = staticMotorcycles,
+}: {
+  locale: Locale;
+  dict: Dictionary;
+  motorcycles?: Motorcycle[];
+}) {
   const hydrated = useShowroomStore((s) => s.hydrated);
   const compare = useShowroomStore((s) => s.compare);
   const clear = useShowroomStore((s) => s.clearCompare);
   const toggle = useShowroomStore((s) => s.toggleCompare);
   const [open, setOpen] = useState(false);
 
-  const models = compare.map(getMotorcycle).filter(Boolean) as NonNullable<ReturnType<typeof getMotorcycle>>[];
+  const bySlug = new Map(motorcycles.map((m) => [m.slug, m]));
+  const models = compare.map((s) => bySlug.get(s)).filter(Boolean) as Motorcycle[];
   if (!hydrated || models.length === 0) return null;
 
   return (

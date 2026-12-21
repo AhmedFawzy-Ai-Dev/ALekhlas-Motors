@@ -2,15 +2,16 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import type { CategoryId, Locale } from "@/types";
 import { isLocale } from "@/i18n/config";
-import { getDictionary } from "@/i18n/getDictionary";
-import { categories } from "@/data/categories";
+import { getEffectiveDictionary, getMotorcycles, getCategories } from "@/lib/content.server";
 import { brands } from "@/data/brands";
 import { buildPageMetadata } from "@/lib/seo";
 import { CatalogView } from "@/components/catalog/CatalogView";
 
-export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: { locale: string } }): Promise<Metadata> {
   const locale: Locale = isLocale(params.locale) ? params.locale : "en";
-  const dict = getDictionary(locale);
+  const dict = await getEffectiveDictionary(locale);
   return buildPageMetadata({
     locale,
     path: "/catalog",
@@ -20,7 +21,7 @@ export function generateMetadata({ params }: { params: { locale: string } }): Me
   });
 }
 
-export default function CatalogPage({
+export default async function CatalogPage({
   params,
   searchParams,
 }: {
@@ -29,7 +30,11 @@ export default function CatalogPage({
 }) {
   if (!isLocale(params.locale)) notFound();
   const locale: Locale = params.locale;
-  const dict = getDictionary(locale);
+  const [dict, motorcycles, categories] = await Promise.all([
+    getEffectiveDictionary(locale),
+    getMotorcycles(),
+    getCategories(),
+  ]);
 
   const initialCategory = categories.find((c) => c.id === searchParams.category)?.id as CategoryId | undefined;
   const initialBrand = brands.find((b) => b.id === searchParams.brand)?.id;
@@ -51,6 +56,8 @@ export default function CatalogPage({
         initialCategory={initialCategory}
         initialBrand={initialBrand}
         initialFavorites={initialFavorites}
+        motorcycles={motorcycles}
+        categories={categories}
       />
     </>
   );

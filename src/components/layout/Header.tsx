@@ -5,15 +5,24 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
-import type { Locale } from "@/types";
+import type { Locale, Motorcycle } from "@/types";
 import type { Dictionary } from "@/i18n/getDictionary";
 import { cn } from "@/lib/cn";
+import { motorcycles as staticMotorcycles } from "@/data/motorcycles";
 import { useShowroomStore } from "@/store/useShowroomStore";
 import { Icon } from "@/components/ui/Icon";
 import { LocaleSwitcher } from "./LocaleSwitcher";
 import { SearchOverlay } from "./SearchOverlay";
 
-export function Header({ locale, dict }: { locale: Locale; dict: Dictionary }) {
+export function Header({
+  locale,
+  dict,
+  motorcycles = staticMotorcycles,
+}: {
+  locale: Locale;
+  dict: Dictionary;
+  motorcycles?: Motorcycle[];
+}) {
   const pathname = usePathname() || `/${locale}`;
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -144,7 +153,7 @@ export function Header({ locale, dict }: { locale: Locale; dict: Dictionary }) {
         )}
       </AnimatePresence>
 
-      <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} locale={locale} dict={dict} />
+      <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} locale={locale} dict={dict} motorcycles={motorcycles} />
     </header>
   );
 }

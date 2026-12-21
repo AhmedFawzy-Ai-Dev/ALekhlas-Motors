@@ -3,9 +3,9 @@
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Locale } from "@/types";
+import type { Locale, Motorcycle } from "@/types";
 import type { Dictionary } from "@/i18n/getDictionary";
-import { motorcycles } from "@/data/motorcycles";
+import { motorcycles as staticMotorcycles } from "@/data/motorcycles";
 import { brandName } from "@/data/brands";
 import { formatEGP } from "@/lib/format";
 import { Icon } from "@/components/ui/Icon";
@@ -15,11 +15,13 @@ export function SearchOverlay({
   onClose,
   locale,
   dict,
+  motorcycles = staticMotorcycles,
 }: {
   open: boolean;
   onClose: () => void;
   locale: Locale;
   dict: Dictionary;
+  motorcycles?: Motorcycle[];
 }) {
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -46,7 +48,7 @@ export function SearchOverlay({
         m.name.toLowerCase().includes(q) ||
         brandName(m.brandId).toLowerCase().includes(q),
     );
-  }, [query]);
+  }, [query, motorcycles]);
 
   return (
     <AnimatePresence>

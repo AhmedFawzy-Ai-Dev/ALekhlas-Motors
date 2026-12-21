@@ -2,14 +2,15 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import type { Locale } from "@/types";
 import { isLocale } from "@/i18n/config";
-import { getDictionary } from "@/i18n/getDictionary";
-import { getMotorcycle } from "@/data/motorcycles";
+import { getEffectiveDictionary, getMotorcycles } from "@/lib/content.server";
 import { buildPageMetadata } from "@/lib/seo";
 import { InstallmentCalculator } from "@/components/calculator/InstallmentCalculator";
 
-export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: { locale: string } }): Promise<Metadata> {
   const locale: Locale = isLocale(params.locale) ? params.locale : "en";
-  const dict = getDictionary(locale);
+  const dict = await getEffectiveDictionary(locale);
   return buildPageMetadata({
     locale,
     path: "/installments",
@@ -19,7 +20,7 @@ export function generateMetadata({ params }: { params: { locale: string } }): Me
   });
 }
 
-export default function InstallmentsPage({
+export default async function InstallmentsPage({
   params,
   searchParams,
 }: {
@@ -28,8 +29,8 @@ export default function InstallmentsPage({
 }) {
   if (!isLocale(params.locale)) notFound();
   const locale: Locale = params.locale;
-  const dict = getDictionary(locale);
-  const initialModel = searchParams.model && getMotorcycle(searchParams.model) ? searchParams.model : undefined;
+  const [dict, motorcycles] = await Promise.all([getEffectiveDictionary(locale), getMotorcycles()]);
+  const initialModel = searchParams.model && motorcycles.some((m) => m.slug === searchParams.model) ? searchParams.model : undefined;
 
   return (
     <>
@@ -41,7 +42,7 @@ export default function InstallmentsPage({
         </div>
       </section>
 
-      <InstallmentCalculator locale={locale} dict={dict} initialModel={initialModel} />
+      <InstallmentCalculator locale={locale} dict={dict} initialModel={initialModel} motorcycles={motorcycles} />
     </>
   );
 }

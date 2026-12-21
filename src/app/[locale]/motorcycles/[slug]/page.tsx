@@ -3,11 +3,14 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import type { Locale } from "@/types";
 import { isLocale } from "@/i18n/config";
-import { getDictionary } from "@/i18n/getDictionary";
-import { getMotorcycle, motorcycles, relatedMotorcycles } from "@/data/motorcycles";
+import {
+  getEffectiveDictionary,
+  getMotorcycle,
+  getRelatedMotorcycles,
+  getBranches,
+  getCategories,
+} from "@/lib/content.server";
 import { brandName } from "@/data/brands";
-import { getCategory } from "@/data/categories";
-import { getBranch } from "@/data/branches";
 import { lt } from "@/lib/localize";
 import { formatEGP } from "@/lib/format";
 import { buildPageMetadata } from "@/lib/seo";
@@ -21,14 +24,12 @@ import { CompareButton } from "@/components/product/CompareButton";
 import { StatusBadge } from "@/components/ui/Badge";
 import { Reveal } from "@/components/motion/Reveal";
 
-export function generateStaticParams() {
-  return motorcycles.map((m) => ({ slug: m.slug }));
-}
+// Catalogue is admin-editable at runtime, so detail pages render on demand.
+export const dynamic = "force-dynamic";
 
-export function generateMetadata({ params }: { params: { locale: string; slug: string } }): Metadata {
+export async function generateMetadata({ params }: { params: { locale: string; slug: string } }): Promise<Metadata> {
   const locale: Locale = isLocale(params.locale) ? params.locale : "en";
-  const dict = getDictionary(locale);
-  const m = getMotorcycle(params.slug);
+  const [dict, m] = await Promise.all([getEffectiveDictionary(locale), getMotorcycle(params.slug)]);
   if (!m) return { title: "Motorcycle" };
   return buildPageMetadata({
     locale,
@@ -39,15 +40,20 @@ export function generateMetadata({ params }: { params: { locale: string; slug: s
   });
 }
 
-export default function MotorcycleDetailsPage({ params }: { params: { locale: string; slug: string } }) {
+export default async function MotorcycleDetailsPage({ params }: { params: { locale: string; slug: string } }) {
   if (!isLocale(params.locale)) notFound();
   const locale: Locale = params.locale;
-  const dict = getDictionary(locale);
-  const m = getMotorcycle(params.slug);
+  const [dict, m, branchList, categories, related] = await Promise.all([
+    getEffectiveDictionary(locale),
+    getMotorcycle(params.slug),
+    getBranches(),
+    getCategories(),
+    getRelatedMotorcycles(params.slug, 3),
+  ]);
   if (!m) notFound();
 
-  const category = getCategory(m.category);
-  const related = relatedMotorcycles(m.slug, 3);
+  const category = categories.find((c) => c.id === m.category);
+  const branchMap = new Map(branchList.map((b) => [b.id, b]));
 
   const BASE = "https://alekhlasmotors.eg";
   // Product schema intentionally omits `offers`/price: displayed prices are
@@ -133,7 +139,7 @@ export default function MotorcycleDetailsPage({ params }: { params: { locale: st
             <div className="flex flex-col gap-gutter-xs border-t border-outline-variant pt-4">
               <h2 className="font-label text-label-md text-on-surface">{dict.details.availabilityByBranch}</h2>
               {m.availability.map((a) => {
-                const b = getBranch(a.branchId);
+                const b = branchMap.get(a.branchId);
                 return (
                   <div key={a.branchId} className="flex items-center justify-between py-1 font-body text-body-sm">
                     <span className="text-on-surface-variant">{b ? `${lt(b.name, locale)}` : a.branchId}</span>

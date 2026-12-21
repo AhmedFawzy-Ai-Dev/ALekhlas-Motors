@@ -1,0 +1,839 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { Branch, Category, Locale, Motorcycle, StockStatus } from "@/types";
+import type { ContentOverrides } from "@/lib/content";
+import { Icon, type IconName } from "@/components/ui/Icon";
+import { cn } from "@/lib/cn";
+
+type Toast = (kind: "ok" | "err", text: string) => void;
+
+interface BrandRef {
+  id: string;
+  name: { en: string; ar: string };
+}
+interface ContentData {
+  motorcycles: Motorcycle[];
+  branches: Branch[];
+  categories: Category[];
+  brands: BrandRef[];
+  overrides: ContentOverrides;
+  strings: { en: Record<string, string>; ar: Record<string, string>; overrides: Partial<Record<Locale, Record<string, string>>> };
+}
+
+const STATUSES: StockStatus[] = ["in-stock", "limited", "new-arrival", "sold-out"];
+const STATUS_LABEL: Record<StockStatus, { en: string; ar: string }> = {
+  "in-stock": { en: "In stock", ar: "متوفّر" },
+  limited: { en: "Limited", ar: "كمية محدودة" },
+  "new-arrival": { en: "New arrival", ar: "وصل حديثًا" },
+  "sold-out": { en: "Sold out", ar: "نفد" },
+};
+
+const DICT = {
+  en: {
+    sub: { pricing: "Pricing & stock", models: "Models", branches: "Branches", categories: "Categories", text: "Site text" },
+    hint: "Edits here change the live website immediately. No code or rebuild needed.",
+    locked: "Enter your admin token above to manage content.",
+    save: "Save", saved: "Saved", delete: "Delete", add: "Add", cancel: "Cancel", create: "Create", edit: "Edit",
+    reset: "Reset", resetDefault: "Reset to default", search: "Search…", none: "— not listed —",
+    confirmDeleteModel: "Delete this model from the site?", confirmDeleteBranch: "Delete this branch?", confirmDeleteCat: "Delete this category?",
+    newModel: "New model", newBranch: "New branch", newCategory: "New category",
+    custom: "Custom", modified: "Edited",
+    f: { name: "Name", slug: "Slug (url)", brand: "Brand", category: "Category", cash: "Cash price (EGP)", monthly: "Monthly (EGP)", status: "Stock", featured: "Featured on home", popularity: "Popularity (0–100)", tagline: "Tagline", engine: "Engine label", city: "City", icon: "Icon name", en: "English", ar: "العربية", availability: "Availability by branch" },
+    err: "Something went wrong.", required: "Fill the required fields.",
+    overridden: "overrides", clearAll: "Showing overridden only", onlyOverrides: "Only edited",
+  },
+  ar: {
+    sub: { pricing: "الأسعار والمخزون", models: "الموديلات", branches: "الفروع", categories: "الفئات", text: "نصوص الموقع" },
+    hint: "التعديلات هنا بتغيّر الموقع الحيّ فورًا. من غير كود ولا إعادة بناء.",
+    locked: "اكتب توكن الأدمن فوق عشان تدير المحتوى.",
+    save: "حفظ", saved: "تم الحفظ", delete: "حذف", add: "إضافة", cancel: "إلغاء", create: "إنشاء", edit: "تعديل",
+    reset: "استرجاع", resetDefault: "استرجاع الأصلي", search: "بحث…", none: "— غير متاح —",
+    confirmDeleteModel: "تحذف الموديل ده من الموقع؟", confirmDeleteBranch: "تحذف الفرع ده؟", confirmDeleteCat: "تحذف الفئة دي؟",
+    newModel: "موديل جديد", newBranch: "فرع جديد", newCategory: "فئة جديدة",
+    custom: "مُضاف", modified: "مُعدّل",
+    f: { name: "الاسم", slug: "المعرّف (الرابط)", brand: "الماركة", category: "الفئة", cash: "سعر الكاش (ج.م)", monthly: "القسط الشهري (ج.م)", status: "المخزون", featured: "مميّز في الصفحة الرئيسية", popularity: "الشهرة (0–100)", tagline: "الوصف المختصر", engine: "وصف المحرك", city: "المدينة", icon: "اسم الأيقونة", en: "English", ar: "العربية", availability: "التوفّر حسب الفرع" },
+    err: "حصل خطأ.", required: "املأ الحقول المطلوبة.",
+    overridden: "تعديلات", clearAll: "المعدّلة فقط", onlyOverrides: "المعدّلة فقط",
+  },
+} as const;
+
+type SubTab = "pricing" | "models" | "branches" | "categories" | "text";
+
+export function ContentManager({
+  token,
+  locale,
+  onToast,
+}: {
+  token: string;
+  locale: Locale;
+  onToast: Toast;
+}) {
+  const t = DICT[locale];
+  const L = useCallback((x: { en: string; ar: string }) => (locale === "ar" ? x.ar || x.en : x.en || x.ar), [locale]);
+  const [sub, setSub] = useState<SubTab>("pricing");
+  const [data, setData] = useState<ContentData | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!token) {
+      setData(null);
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch("/api/admin/content", { headers: { "x-admin-token": token }, cache: "no-store" });
+      if (!res.ok) {
+        setData(null);
+        if (res.status === 401) onToast("err", locale === "ar" ? "توكن غير صحيح" : "Wrong admin token");
+        return;
+      }
+      setData((await res.json()) as ContentData);
+    } catch {
+      setData(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [token, onToast, locale]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const post = useCallback(
+    async (body: Record<string, unknown>): Promise<boolean> => {
+      try {
+        const res = await fetch("/api/admin/content", {
+          method: "POST",
+          headers: { "x-admin-token": token, "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const json = (await res.json().catch(() => ({}))) as { ok?: boolean };
+        if (!res.ok || !json.ok) {
+          onToast("err", res.status === 401 ? (locale === "ar" ? "توكن غير صحيح" : "Wrong admin token") : t.err);
+          return false;
+        }
+        onToast("ok", t.saved);
+        await load();
+        return true;
+      } catch {
+        onToast("err", t.err);
+        return false;
+      }
+    },
+    [token, onToast, load, t, locale],
+  );
+
+  if (!token) return <Locked text={t.locked} />;
+
+  const tabs: { id: SubTab; label: string; icon: IconName }[] = [
+    { id: "pricing", label: t.sub.pricing, icon: "CreditCard" },
+    { id: "models", label: t.sub.models, icon: "Bike" },
+    { id: "branches", label: t.sub.branches, icon: "MapPin" },
+    { id: "categories", label: t.sub.categories, icon: "Layers" },
+    { id: "text", label: t.sub.text, icon: "Info" },
+  ];
+
+  return (
+    <div className="flex flex-col gap-gutter-lg">
+      <p className="font-body text-body-sm text-on-surface-variant">{t.hint}</p>
+
+      <div className="flex flex-wrap gap-gutter-xs rounded-md border border-outline-variant bg-surface-container p-1">
+        {tabs.map((x) => (
+          <button
+            key={x.id}
+            type="button"
+            onClick={() => setSub(x.id)}
+            className={cn(
+              "inline-flex items-center gap-gutter-xs rounded px-gutter-md py-1.5 font-label text-label-md transition-colors",
+              sub === x.id ? "bg-primary text-on-primary" : "text-on-surface-variant hover:bg-surface-container-low",
+            )}
+          >
+            <Icon name={x.icon} className="h-4 w-4" />
+            {x.label}
+          </button>
+        ))}
+      </div>
+
+      {!data ? (
+        <Locked text={loading ? "…" : t.locked} />
+      ) : sub === "pricing" ? (
+        <PricingEditor data={data} t={t} L={L} locale={locale} post={post} />
+      ) : sub === "models" ? (
+        <ModelsEditor data={data} t={t} L={L} locale={locale} post={post} />
+      ) : sub === "branches" ? (
+        <BranchesEditor data={data} t={t} L={L} locale={locale} post={post} />
+      ) : sub === "categories" ? (
+        <CategoriesEditor data={data} t={t} L={L} locale={locale} post={post} />
+      ) : (
+        <StringsEditor data={data} t={t} locale={locale} post={post} />
+      )}
+    </div>
+  );
+}
+
+/* ----------------------------------------------------------------------- */
+/* Shared bits                                                             */
+/* ----------------------------------------------------------------------- */
+
+type TT = (typeof DICT)[Locale];
+type LFn = (x: { en: string; ar: string }) => string;
+type Post = (body: Record<string, unknown>) => Promise<boolean>;
+
+function Locked({ text }: { text: string }) {
+  return (
+    <div className="flex min-h-[8rem] items-center justify-center rounded-md border border-dashed border-outline-variant font-body text-body-sm text-on-surface-variant">
+      {text}
+    </div>
+  );
+}
+
+const inputCls =
+  "w-full rounded border border-outline-variant bg-surface px-2 py-1.5 font-body text-body-sm text-on-surface outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30";
+const labelCls = "font-label text-label-sm text-on-surface-variant";
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="flex flex-col gap-1">
+      <span className={labelCls}>{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function Card({ children, badge }: { children: React.ReactNode; badge?: { text: string; tone: "custom" | "edited" } }) {
+  return (
+    <div className="relative flex flex-col gap-gutter-sm rounded-md border border-outline-variant bg-surface p-gutter-md">
+      {badge && (
+        <span
+          className={cn(
+            "absolute end-2 top-2 rounded-sm px-1.5 py-0.5 font-label text-label-sm",
+            badge.tone === "custom" ? "bg-primary-container text-on-primary-container" : "bg-warning-container text-on-warning-container",
+          )}
+        >
+          {badge.text}
+        </span>
+      )}
+      {children}
+    </div>
+  );
+}
+
+function SaveBtn({ onClick, disabled, label }: { onClick: () => void; disabled?: boolean; label: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="inline-flex items-center gap-1 rounded bg-primary px-3 py-1.5 font-label text-label-md text-on-primary hover:bg-secondary disabled:opacity-50"
+    >
+      <Icon name="Check" className="h-3.5 w-3.5" />
+      {label}
+    </button>
+  );
+}
+
+function GhostBtn({ onClick, label, icon = "X", danger }: { onClick: () => void; label: string; icon?: IconName; danger?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "inline-flex items-center gap-1 rounded border border-outline-variant px-3 py-1.5 font-label text-label-md text-on-surface-variant hover:border-primary",
+        danger && "hover:border-error hover:text-error",
+      )}
+    >
+      <Icon name={icon} className="h-3.5 w-3.5" />
+      {label}
+    </button>
+  );
+}
+
+/* ----------------------------------------------------------------------- */
+/* Pricing & stock                                                         */
+/* ----------------------------------------------------------------------- */
+
+function PricingEditor({ data, t, L, locale, post }: { data: ContentData; t: TT; L: LFn; locale: Locale; post: Post }) {
+  return (
+    <div className="flex flex-col gap-gutter-sm">
+      {data.motorcycles.map((m) => (
+        <PricingRow key={m.slug} m={m} branches={data.branches} t={t} L={L} locale={locale} post={post} />
+      ))}
+    </div>
+  );
+}
+
+function PricingRow({
+  m,
+  branches,
+  t,
+  L,
+  locale,
+  post,
+}: {
+  m: Motorcycle;
+  branches: Branch[];
+  t: TT;
+  L: LFn;
+  locale: Locale;
+  post: Post;
+}) {
+  const [cash, setCash] = useState(String(m.cashPriceEGP));
+  const [monthly, setMonthly] = useState(String(m.monthlyEstimateEGP));
+  const [status, setStatus] = useState<StockStatus>(m.status);
+  const [featured, setFeatured] = useState(Boolean(m.featured));
+  const [avail, setAvail] = useState<Record<string, StockStatus | "none">>(() => {
+    const base: Record<string, StockStatus | "none"> = {};
+    for (const b of branches) base[b.id] = "none";
+    for (const a of m.availability) base[a.branchId] = a.status;
+    return base;
+  });
+  const [busy, setBusy] = useState(false);
+
+  const save = async () => {
+    setBusy(true);
+    const availability = branches
+      .filter((b) => avail[b.id] && avail[b.id] !== "none")
+      .map((b) => ({ branchId: b.id, status: avail[b.id] as StockStatus }));
+    await post({
+      action: "patchMotorcycle",
+      slug: m.slug,
+      fields: {
+        cashPriceEGP: Number(cash),
+        monthlyEstimateEGP: Number(monthly),
+        status,
+        featured,
+        availability,
+      },
+    });
+    setBusy(false);
+  };
+
+  return (
+    <Card>
+      <div className="flex flex-wrap items-end gap-gutter-sm">
+        <div className="min-w-[8rem] flex-1">
+          <span className="font-title text-body-md text-on-surface">{m.name}</span>
+        </div>
+        <Field label={t.f.cash}>
+          <input className={cn(inputCls, "w-32")} inputMode="numeric" value={cash} onChange={(e) => setCash(e.target.value)} />
+        </Field>
+        <Field label={t.f.monthly}>
+          <input className={cn(inputCls, "w-28")} inputMode="numeric" value={monthly} onChange={(e) => setMonthly(e.target.value)} />
+        </Field>
+        <Field label={t.f.status}>
+          <select className={cn(inputCls, "w-32")} value={status} onChange={(e) => setStatus(e.target.value as StockStatus)}>
+            {STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {L(STATUS_LABEL[s])}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <label className="flex items-center gap-1.5 pb-1.5 font-label text-label-sm text-on-surface-variant">
+          <input type="checkbox" checked={featured} onChange={(e) => setFeatured(e.target.checked)} />
+          {t.f.featured}
+        </label>
+      </div>
+
+      <div className="flex flex-wrap items-end gap-gutter-sm border-t border-outline-variant/60 pt-gutter-sm">
+        <span className={cn(labelCls, "pb-1.5")}>{t.f.availability}:</span>
+        {branches.map((b) => (
+          <Field key={b.id} label={L(b.name)}>
+            <select
+              className={cn(inputCls, "w-32")}
+              value={avail[b.id] ?? "none"}
+              onChange={(e) => setAvail((p) => ({ ...p, [b.id]: e.target.value as StockStatus | "none" }))}
+            >
+              <option value="none">{t.none}</option>
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {L(STATUS_LABEL[s])}
+                </option>
+              ))}
+            </select>
+          </Field>
+        ))}
+        <div className="ms-auto pb-0.5">
+          <SaveBtn onClick={() => void save()} disabled={busy} label={t.save} />
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+/* ----------------------------------------------------------------------- */
+/* Models                                                                  */
+/* ----------------------------------------------------------------------- */
+
+function ModelsEditor({ data, t, L, locale, post }: { data: ContentData; t: TT; L: LFn; locale: Locale; post: Post }) {
+  const [editing, setEditing] = useState<Motorcycle | "new" | null>(null);
+  const createdSlugs = new Set(data.overrides.motorcycles?.created?.map((c) => c.slug) ?? []);
+  const patched = data.overrides.motorcycles?.patch ?? {};
+
+  const del = async (slug: string) => {
+    if (!window.confirm(t.confirmDeleteModel)) return;
+    await post({ action: "deleteMotorcycle", slug });
+  };
+
+  return (
+    <div className="flex flex-col gap-gutter-md">
+      {editing ? (
+        <ModelForm
+          model={editing === "new" ? null : editing}
+          data={data}
+          t={t}
+          locale={locale}
+          post={post}
+          onDone={() => setEditing(null)}
+        />
+      ) : (
+        <>
+          <div>
+            <GhostBtn onClick={() => setEditing("new")} label={t.newModel} icon="Plus" />
+          </div>
+          <div className="grid grid-cols-1 gap-gutter-sm sm:grid-cols-2">
+            {data.motorcycles.map((m) => (
+              <Card
+                key={m.slug}
+                badge={
+                  createdSlugs.has(m.slug)
+                    ? { text: t.custom, tone: "custom" }
+                    : patched[m.slug]
+                      ? { text: t.modified, tone: "edited" }
+                      : undefined
+                }
+              >
+                <div className="flex flex-col gap-0.5">
+                  <span className="font-title text-body-md text-on-surface">{m.name}</span>
+                  <span className="font-body text-body-sm text-on-surface-variant">
+                    {data.brands.find((b) => b.id === m.brandId)?.name && L(data.brands.find((b) => b.id === m.brandId)!.name)} · {m.slug}
+                  </span>
+                </div>
+                <div className="flex items-center gap-gutter-xs">
+                  <GhostBtn onClick={() => setEditing(m)} label={t.edit} icon="Upload" />
+                  <GhostBtn onClick={() => void del(m.slug)} label={t.delete} icon="Trash" danger />
+                </div>
+              </Card>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function ModelForm({
+  model,
+  data,
+  t,
+  locale,
+  post,
+  onDone,
+}: {
+  model: Motorcycle | null;
+  data: ContentData;
+  t: TT;
+  locale: Locale;
+  post: Post;
+  onDone: () => void;
+}) {
+  const isNew = model === null;
+  const [name, setName] = useState(model?.name ?? "");
+  const [slug, setSlug] = useState(model?.slug ?? "");
+  const [brandId, setBrandId] = useState(model?.brandId ?? data.brands[0]?.id ?? "");
+  const [category, setCategory] = useState(model?.category ?? data.categories[0]?.id ?? "");
+  const [cash, setCash] = useState(String(model?.cashPriceEGP ?? ""));
+  const [monthly, setMonthly] = useState(String(model?.monthlyEstimateEGP ?? ""));
+  const [status, setStatus] = useState<StockStatus>(model?.status ?? "in-stock");
+  const [featured, setFeatured] = useState(Boolean(model?.featured));
+  const [popularity, setPopularity] = useState(String(model?.popularity ?? 50));
+  const [tagEn, setTagEn] = useState(model?.tagline.en ?? "");
+  const [tagAr, setTagAr] = useState(model?.tagline.ar ?? "");
+  const [engEn, setEngEn] = useState(model?.engineLabel.en ?? "");
+  const [engAr, setEngAr] = useState(model?.engineLabel.ar ?? "");
+  const [busy, setBusy] = useState(false);
+
+  const save = async () => {
+    setBusy(true);
+    const fields = {
+      name,
+      brandId,
+      category,
+      cashPriceEGP: Number(cash),
+      monthlyEstimateEGP: Number(monthly),
+      status,
+      featured,
+      popularity: Number(popularity),
+      tagline: { en: tagEn, ar: tagAr },
+      engineLabel: { en: engEn, ar: engAr },
+    };
+    const ok = isNew
+      ? await post({ action: "createMotorcycle", model: { ...fields, slug: slug || name } })
+      : await post({ action: "patchMotorcycle", slug: model!.slug, fields });
+    setBusy(false);
+    if (ok) onDone();
+  };
+
+  return (
+    <Card>
+      <div className="grid grid-cols-1 gap-gutter-sm sm:grid-cols-2">
+        <Field label={t.f.name}>
+          <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        {isNew && (
+          <Field label={t.f.slug}>
+            <input className={inputCls} value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="keeway-rkz" dir="ltr" />
+          </Field>
+        )}
+        <Field label={t.f.brand}>
+          <select className={inputCls} value={brandId} onChange={(e) => setBrandId(e.target.value)}>
+            {data.brands.map((b) => (
+              <option key={b.id} value={b.id}>
+                {locale === "ar" ? b.name.ar || b.name.en : b.name.en}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t.f.category}>
+          <select className={inputCls} value={category} onChange={(e) => setCategory(e.target.value)}>
+            {data.categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {locale === "ar" ? c.name.ar || c.name.en : c.name.en}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t.f.cash}>
+          <input className={inputCls} inputMode="numeric" value={cash} onChange={(e) => setCash(e.target.value)} />
+        </Field>
+        <Field label={t.f.monthly}>
+          <input className={inputCls} inputMode="numeric" value={monthly} onChange={(e) => setMonthly(e.target.value)} />
+        </Field>
+        <Field label={t.f.status}>
+          <select className={inputCls} value={status} onChange={(e) => setStatus(e.target.value as StockStatus)}>
+            {STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {locale === "ar" ? STATUS_LABEL[s].ar : STATUS_LABEL[s].en}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t.f.popularity}>
+          <input className={inputCls} inputMode="numeric" value={popularity} onChange={(e) => setPopularity(e.target.value)} />
+        </Field>
+        <Field label={`${t.f.tagline} (${t.f.en})`}>
+          <input className={inputCls} value={tagEn} onChange={(e) => setTagEn(e.target.value)} />
+        </Field>
+        <Field label={`${t.f.tagline} (${t.f.ar})`}>
+          <input className={inputCls} dir="rtl" value={tagAr} onChange={(e) => setTagAr(e.target.value)} />
+        </Field>
+        <Field label={`${t.f.engine} (${t.f.en})`}>
+          <input className={inputCls} value={engEn} onChange={(e) => setEngEn(e.target.value)} />
+        </Field>
+        <Field label={`${t.f.engine} (${t.f.ar})`}>
+          <input className={inputCls} dir="rtl" value={engAr} onChange={(e) => setEngAr(e.target.value)} />
+        </Field>
+      </div>
+      <label className="flex items-center gap-1.5 font-label text-label-sm text-on-surface-variant">
+        <input type="checkbox" checked={featured} onChange={(e) => setFeatured(e.target.checked)} />
+        {t.f.featured}
+      </label>
+      <div className="flex items-center gap-gutter-xs">
+        <SaveBtn onClick={() => void save()} disabled={busy || !name} label={isNew ? t.create : t.save} />
+        <GhostBtn onClick={onDone} label={t.cancel} />
+      </div>
+    </Card>
+  );
+}
+
+/* ----------------------------------------------------------------------- */
+/* Branches                                                                */
+/* ----------------------------------------------------------------------- */
+
+function BranchesEditor({ data, t, L, locale, post }: { data: ContentData; t: TT; L: LFn; locale: Locale; post: Post }) {
+  const [adding, setAdding] = useState(false);
+  const createdIds = new Set(data.overrides.branches?.created?.map((c) => c.id) ?? []);
+  const del = async (id: string) => {
+    if (!window.confirm(t.confirmDeleteBranch)) return;
+    await post({ action: "deleteBranch", id });
+  };
+  return (
+    <div className="flex flex-col gap-gutter-md">
+      <div>
+        <GhostBtn onClick={() => setAdding((v) => !v)} label={t.newBranch} icon="Plus" />
+      </div>
+      {adding && <BranchForm data={data} t={t} locale={locale} post={post} onDone={() => setAdding(false)} />}
+      <div className="grid grid-cols-1 gap-gutter-sm sm:grid-cols-2">
+        {data.branches.map((b) => (
+          <BranchForm
+            key={b.id}
+            branch={b}
+            data={data}
+            t={t}
+            locale={locale}
+            post={post}
+            badge={createdIds.has(b.id) ? t.custom : undefined}
+            onDelete={() => void del(b.id)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function BranchForm({
+  branch,
+  t,
+  locale,
+  post,
+  onDone,
+  onDelete,
+  badge,
+}: {
+  branch?: Branch;
+  data: ContentData;
+  t: TT;
+  locale: Locale;
+  post: Post;
+  onDone?: () => void;
+  onDelete?: () => void;
+  badge?: string;
+}) {
+  const isNew = !branch;
+  const [nameEn, setNameEn] = useState(branch?.name.en ?? "");
+  const [nameAr, setNameAr] = useState(branch?.name.ar ?? "");
+  const [cityEn, setCityEn] = useState(branch?.city.en ?? "");
+  const [cityAr, setCityAr] = useState(branch?.city.ar ?? "");
+  const [busy, setBusy] = useState(false);
+
+  const save = async () => {
+    setBusy(true);
+    const fields = { name: { en: nameEn, ar: nameAr }, city: { en: cityEn, ar: cityAr } };
+    const ok = isNew
+      ? await post({ action: "createBranch", branch: fields })
+      : await post({ action: "patchBranch", id: branch!.id, fields });
+    setBusy(false);
+    if (ok && onDone) onDone();
+  };
+
+  return (
+    <Card badge={badge ? { text: badge, tone: "custom" } : undefined}>
+      <div className="grid grid-cols-2 gap-gutter-sm">
+        <Field label={`${t.f.name} (${t.f.en})`}>
+          <input className={inputCls} value={nameEn} onChange={(e) => setNameEn(e.target.value)} />
+        </Field>
+        <Field label={`${t.f.name} (${t.f.ar})`}>
+          <input className={inputCls} dir="rtl" value={nameAr} onChange={(e) => setNameAr(e.target.value)} />
+        </Field>
+        <Field label={`${t.f.city} (${t.f.en})`}>
+          <input className={inputCls} value={cityEn} onChange={(e) => setCityEn(e.target.value)} />
+        </Field>
+        <Field label={`${t.f.city} (${t.f.ar})`}>
+          <input className={inputCls} dir="rtl" value={cityAr} onChange={(e) => setCityAr(e.target.value)} />
+        </Field>
+      </div>
+      <div className="flex items-center gap-gutter-xs">
+        <SaveBtn onClick={() => void save()} disabled={busy || !nameEn} label={isNew ? t.create : t.save} />
+        {onDone && <GhostBtn onClick={onDone} label={t.cancel} />}
+        {onDelete && <GhostBtn onClick={onDelete} label={t.delete} icon="Trash" danger />}
+      </div>
+    </Card>
+  );
+}
+
+/* ----------------------------------------------------------------------- */
+/* Categories                                                              */
+/* ----------------------------------------------------------------------- */
+
+function CategoriesEditor({ data, t, L, locale, post }: { data: ContentData; t: TT; L: LFn; locale: Locale; post: Post }) {
+  const [adding, setAdding] = useState(false);
+  const createdIds = new Set(data.overrides.categories?.created?.map((c) => c.id) ?? []);
+  const del = async (id: string) => {
+    if (!window.confirm(t.confirmDeleteCat)) return;
+    await post({ action: "deleteCategory", id });
+  };
+  return (
+    <div className="flex flex-col gap-gutter-md">
+      <div>
+        <GhostBtn onClick={() => setAdding((v) => !v)} label={t.newCategory} icon="Plus" />
+      </div>
+      {adding && <CategoryForm t={t} locale={locale} post={post} onDone={() => setAdding(false)} />}
+      <div className="grid grid-cols-1 gap-gutter-sm sm:grid-cols-2">
+        {data.categories.map((c) => (
+          <CategoryForm
+            key={c.id}
+            category={c}
+            t={t}
+            locale={locale}
+            post={post}
+            badge={createdIds.has(c.id) ? t.custom : undefined}
+            onDelete={() => void del(c.id)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CategoryForm({
+  category,
+  t,
+  locale,
+  post,
+  onDone,
+  onDelete,
+  badge,
+}: {
+  category?: Category;
+  t: TT;
+  locale: Locale;
+  post: Post;
+  onDone?: () => void;
+  onDelete?: () => void;
+  badge?: string;
+}) {
+  const isNew = !category;
+  const [nameEn, setNameEn] = useState(category?.name.en ?? "");
+  const [nameAr, setNameAr] = useState(category?.name.ar ?? "");
+  const [tagEn, setTagEn] = useState(category?.tagline.en ?? "");
+  const [tagAr, setTagAr] = useState(category?.tagline.ar ?? "");
+  const [icon, setIcon] = useState(category?.icon ?? "Bike");
+  const [busy, setBusy] = useState(false);
+
+  const save = async () => {
+    setBusy(true);
+    const fields = { name: { en: nameEn, ar: nameAr }, tagline: { en: tagEn, ar: tagAr }, icon };
+    const ok = isNew
+      ? await post({ action: "createCategory", category: fields })
+      : await post({ action: "patchCategory", id: category!.id, fields });
+    setBusy(false);
+    if (ok && onDone) onDone();
+  };
+
+  return (
+    <Card badge={badge ? { text: badge, tone: "custom" } : undefined}>
+      <div className="grid grid-cols-2 gap-gutter-sm">
+        <Field label={`${t.f.name} (${t.f.en})`}>
+          <input className={inputCls} value={nameEn} onChange={(e) => setNameEn(e.target.value)} />
+        </Field>
+        <Field label={`${t.f.name} (${t.f.ar})`}>
+          <input className={inputCls} dir="rtl" value={nameAr} onChange={(e) => setNameAr(e.target.value)} />
+        </Field>
+        <Field label={`${t.f.tagline} (${t.f.en})`}>
+          <input className={inputCls} value={tagEn} onChange={(e) => setTagEn(e.target.value)} />
+        </Field>
+        <Field label={`${t.f.tagline} (${t.f.ar})`}>
+          <input className={inputCls} dir="rtl" value={tagAr} onChange={(e) => setTagAr(e.target.value)} />
+        </Field>
+        <Field label={t.f.icon}>
+          <input className={inputCls} dir="ltr" value={icon} onChange={(e) => setIcon(e.target.value)} placeholder="Bike / Gauge / Route" />
+        </Field>
+      </div>
+      <div className="flex items-center gap-gutter-xs">
+        <SaveBtn onClick={() => void save()} disabled={busy || !nameEn} label={isNew ? t.create : t.save} />
+        {onDone && <GhostBtn onClick={onDone} label={t.cancel} />}
+        {onDelete && <GhostBtn onClick={onDelete} label={t.delete} icon="Trash" danger />}
+      </div>
+    </Card>
+  );
+}
+
+/* ----------------------------------------------------------------------- */
+/* Site text (strings)                                                     */
+/* ----------------------------------------------------------------------- */
+
+function StringsEditor({ data, t, locale, post }: { data: ContentData; t: TT; locale: Locale; post: Post }) {
+  const [lang, setLang] = useState<Locale>(locale);
+  const [q, setQ] = useState("");
+  const base = data.strings[lang];
+  const overrides = data.strings.overrides?.[lang] ?? {};
+
+  const keys = useMemo(() => {
+    const query = q.trim().toLowerCase();
+    return Object.keys(base)
+      .filter((k) => !query || k.toLowerCase().includes(query) || base[k]!.toLowerCase().includes(query))
+      .slice(0, 120);
+  }, [base, q]);
+
+  return (
+    <div className="flex flex-col gap-gutter-md">
+      <div className="flex flex-wrap items-center gap-gutter-sm">
+        <div className="flex gap-gutter-xs rounded-md border border-outline-variant p-1">
+          {(["en", "ar"] as Locale[]).map((l) => (
+            <button
+              key={l}
+              type="button"
+              onClick={() => setLang(l)}
+              className={cn(
+                "rounded px-gutter-md py-1 font-label text-label-md",
+                lang === l ? "bg-primary text-on-primary" : "text-on-surface-variant",
+              )}
+            >
+              {l === "en" ? "English" : "العربية"}
+            </button>
+          ))}
+        </div>
+        <input className={cn(inputCls, "max-w-xs")} placeholder={t.search} value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
+
+      <div className="flex flex-col divide-y divide-outline-variant/60">
+        {keys.map((k) => (
+          <StringRow key={`${lang}:${k}`} k={k} lang={lang} baseVal={base[k]!} override={overrides[k]} t={t} post={post} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function StringRow({
+  k,
+  lang,
+  baseVal,
+  override,
+  t,
+  post,
+}: {
+  k: string;
+  lang: Locale;
+  baseVal: string;
+  override?: string;
+  t: TT;
+  post: Post;
+}) {
+  const [val, setVal] = useState(override ?? baseVal);
+  const [busy, setBusy] = useState(false);
+  const dirty = val !== (override ?? baseVal);
+  const isOverridden = override !== undefined;
+
+  const save = async () => {
+    setBusy(true);
+    await post({ action: "setString", locale: lang, path: k, value: val });
+    setBusy(false);
+  };
+  const reset = async () => {
+    setBusy(true);
+    const ok = await post({ action: "clearString", locale: lang, path: k });
+    if (ok) setVal(baseVal);
+    setBusy(false);
+  };
+
+  return (
+    <div className="flex flex-col gap-1 py-gutter-sm sm:flex-row sm:items-center sm:gap-gutter-sm">
+      <code className="shrink-0 font-mono text-body-sm text-primary sm:w-56" dir="ltr">
+        {k}
+        {isOverridden && <span className="ms-1 text-warning">●</span>}
+      </code>
+      <input
+        className={inputCls}
+        dir={lang === "ar" ? "rtl" : "ltr"}
+        value={val}
+        onChange={(e) => setVal(e.target.value)}
+      />
+      <div className="flex shrink-0 items-center gap-gutter-xs">
+        <SaveBtn onClick={() => void save()} disabled={busy || !dirty} label={t.save} />
+        {isOverridden && <GhostBtn onClick={() => void reset()} label={t.reset} icon="RotateCw" />}
+      </div>
+    </div>
+  );
+}

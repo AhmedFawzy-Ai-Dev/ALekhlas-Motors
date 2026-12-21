@@ -1,11 +1,11 @@
 "use client";
 
-import type { Locale } from "@/types";
+import type { Category, Locale } from "@/types";
 import type { Dictionary } from "@/i18n/getDictionary";
 import { cn } from "@/lib/cn";
 import { lt } from "@/lib/localize";
 import { brands } from "@/data/brands";
-import { categories } from "@/data/categories";
+import { categories as staticCategories } from "@/data/categories";
 import { formatNumber } from "@/lib/format";
 import { colorBuckets, engineBuckets, type Filters } from "./filters";
 import { Icon } from "@/components/ui/Icon";
@@ -16,6 +16,7 @@ export function FilterSidebar({
   onReset,
   brandCounts,
   priceBounds,
+  categories = staticCategories,
   locale,
   dict,
 }: {
@@ -24,6 +25,7 @@ export function FilterSidebar({
   onReset: () => void;
   brandCounts: Record<string, number>;
   priceBounds: { min: number; max: number };
+  categories?: Category[];
   locale: Locale;
   dict: Dictionary;
 }) {

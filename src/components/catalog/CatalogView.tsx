@@ -2,10 +2,11 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useMemo, useState } from "react";
-import type { CategoryId, Locale } from "@/types";
+import type { Category, CategoryId, Locale, Motorcycle } from "@/types";
 import type { Dictionary } from "@/i18n/getDictionary";
 import { interpolate } from "@/i18n/getDictionary";
-import { motorcycles } from "@/data/motorcycles";
+import { motorcycles as staticMotorcycles } from "@/data/motorcycles";
+import { categories as staticCategories } from "@/data/categories";
 import { brands, brandName } from "@/data/brands";
 import { useShowroomStore } from "@/store/useShowroomStore";
 import { applyFilters, sortList, type Filters } from "./filters";
@@ -15,38 +16,45 @@ import { StaggerGroup, StaggerItem } from "@/components/motion/Stagger";
 import { Icon } from "@/components/ui/Icon";
 import { Button } from "@/components/ui/Button";
 
-const PRICE_BOUNDS = {
-  min: Math.min(...motorcycles.map((m) => m.cashPriceEGP)),
-  max: Math.max(...motorcycles.map((m) => m.cashPriceEGP)),
-};
-
-const BRAND_COUNTS = brands.reduce<Record<string, number>>((acc, b) => {
-  acc[b.id] = motorcycles.filter((m) => m.brandId === b.id).length;
-  return acc;
-}, {});
-
 export function CatalogView({
   locale,
   dict,
   initialCategory,
   initialBrand,
   initialFavorites,
+  motorcycles = staticMotorcycles,
+  categories = staticCategories,
 }: {
   locale: Locale;
   dict: Dictionary;
   initialCategory?: CategoryId;
   initialBrand?: string;
   initialFavorites?: boolean;
+  motorcycles?: Motorcycle[];
+  categories?: Category[];
 }) {
   const favorites = useShowroomStore((s) => s.favorites);
   const hydrated = useShowroomStore((s) => s.hydrated);
+
+  const priceBounds = useMemo(() => {
+    const prices = motorcycles.map((m) => m.cashPriceEGP);
+    return { min: prices.length ? Math.min(...prices) : 0, max: prices.length ? Math.max(...prices) : 0 };
+  }, [motorcycles]);
+  const brandCounts = useMemo(
+    () =>
+      brands.reduce<Record<string, number>>((acc, b) => {
+        acc[b.id] = motorcycles.filter((m) => m.brandId === b.id).length;
+        return acc;
+      }, {}),
+    [motorcycles],
+  );
 
   const [filters, setFilters] = useState<Filters>({
     query: "",
     brands: initialBrand ? [initialBrand] : brands.map((b) => b.id),
     category: initialCategory ?? "all",
     engines: [],
-    maxPrice: PRICE_BOUNDS.max,
+    maxPrice: priceBounds.max,
     inStockOnly: false,
     colors: [],
     favoritesOnly: !!initialFavorites,
@@ -61,7 +69,7 @@ export function CatalogView({
       brands: brands.map((b) => b.id),
       category: "all",
       engines: [],
-      maxPrice: PRICE_BOUNDS.max,
+      maxPrice: priceBounds.max,
       inStockOnly: false,
       colors: [],
       favoritesOnly: false,
@@ -69,7 +77,7 @@ export function CatalogView({
 
   const results = useMemo(
     () => sortList(applyFilters(motorcycles, filters, favorites, brandName), sort),
-    [filters, favorites, sort],
+    [motorcycles, filters, favorites, sort],
   );
 
   const signature = JSON.stringify({ filters, sort });
@@ -79,7 +87,7 @@ export function CatalogView({
       <div className="mx-auto grid max-w-7xl grid-cols-1 items-start gap-gutter-lg px-page-margin-mobile sm:px-page-margin-desktop lg:grid-cols-12">
         {/* Desktop sidebar */}
         <aside className="hidden rounded-md border border-outline-variant bg-surface-container p-gutter-lg lg:col-span-3 lg:block">
-          <FilterSidebar filters={filters} onChange={patch} onReset={reset} brandCounts={BRAND_COUNTS} priceBounds={PRICE_BOUNDS} locale={locale} dict={dict} />
+          <FilterSidebar filters={filters} onChange={patch} onReset={reset} brandCounts={brandCounts} priceBounds={priceBounds} categories={categories} locale={locale} dict={dict} />
         </aside>
 
         <div className="flex flex-col gap-gutter-lg lg:col-span-9">
@@ -137,7 +145,7 @@ export function CatalogView({
               transition={{ duration: 0.3, ease: [0.2, 0, 0, 1] }}
               className="absolute inset-x-0 bottom-0 max-h-[86vh] overflow-y-auto rounded-t-md border-t border-outline-variant bg-surface-container p-gutter-lg"
             >
-              <FilterSidebar filters={filters} onChange={patch} onReset={reset} brandCounts={BRAND_COUNTS} priceBounds={PRICE_BOUNDS} locale={locale} dict={dict} />
+              <FilterSidebar filters={filters} onChange={patch} onReset={reset} brandCounts={brandCounts} priceBounds={priceBounds} categories={categories} locale={locale} dict={dict} />
               <div className="sticky bottom-0 mt-gutter-lg bg-surface-container pt-gutter-sm">
                 <Button variant="primary" size="lg" className="w-full" onClick={() => setDrawerOpen(false)}>
                   {interpolate(dict.catalog.showing, { shown: results.length, total: motorcycles.length })}

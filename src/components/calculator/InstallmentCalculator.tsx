@@ -2,10 +2,10 @@
 
 import { motion, useReducedMotion } from "motion/react";
 import { useMemo, useState } from "react";
-import type { Locale } from "@/types";
+import type { Locale, Motorcycle } from "@/types";
 import type { Dictionary } from "@/i18n/getDictionary";
 import { cn } from "@/lib/cn";
-import { motorcycles } from "@/data/motorcycles";
+import { motorcycles as staticMotorcycles } from "@/data/motorcycles";
 import { calculateInstallment, financeConfig } from "@/lib/finance";
 import { formatEGP, formatNumber } from "@/lib/format";
 import { interpolate } from "@/i18n/getDictionary";
@@ -17,10 +17,12 @@ export function InstallmentCalculator({
   locale,
   dict,
   initialModel,
+  motorcycles = staticMotorcycles,
 }: {
   locale: Locale;
   dict: Dictionary;
   initialModel?: string;
+  motorcycles?: Motorcycle[];
 }) {
   const reduce = useReducedMotion();
   const [slug, setSlug] = useState(initialModel ?? motorcycles[0]!.slug);
