@@ -8,6 +8,7 @@
  */
 import { promises as fs } from "fs";
 import path from "path";
+import { getSupabase } from "./supabase.server";
 import type { Motorcycle, Branch, Category, Locale } from "@/types";
 import { motorcycles as baseMotorcycles } from "@/data/motorcycles";
 import { branches as baseBranches } from "@/data/branches";
@@ -25,29 +26,46 @@ import {
 
 const DATA_DIR = path.join(process.cwd(), ".data");
 const FILE = path.join(DATA_DIR, "content.json");
+/** Single-row table holding the override document as JSONB (id = 1). */
+const TABLE = "content_overrides";
 
 /* ----------------------------------------------------------------------- */
-/* Read / write                                                            */
+/* Read / write — Supabase (Postgres) when configured, else local file.    */
 /* ----------------------------------------------------------------------- */
 
-/** Read the override document, tolerating a missing/corrupt file. */
-export async function readOverrides(): Promise<ContentOverrides> {
-  try {
-    const raw = await fs.readFile(FILE, "utf8");
-    const parsed = JSON.parse(raw) as ContentOverrides;
-    if (parsed && typeof parsed === "object") {
-      return { ...EMPTY_OVERRIDES, ...parsed, version: CONTENT_VERSION };
-    }
-  } catch {
-    /* no overrides yet */
+function normalise(parsed: unknown): ContentOverrides {
+  if (parsed && typeof parsed === "object") {
+    return { ...EMPTY_OVERRIDES, ...(parsed as ContentOverrides), version: CONTENT_VERSION };
   }
   return { ...EMPTY_OVERRIDES };
 }
 
-/** Atomically persist the override document (tmp file + rename). */
+/** Read the override document, tolerating a missing/corrupt source. */
+export async function readOverrides(): Promise<ContentOverrides> {
+  const sb = getSupabase();
+  if (sb) {
+    const { data, error } = await sb.from(TABLE).select("data").eq("id", 1).maybeSingle();
+    if (error || !data) return { ...EMPTY_OVERRIDES };
+    return normalise((data as { data: unknown }).data);
+  }
+  try {
+    return normalise(JSON.parse(await fs.readFile(FILE, "utf8")));
+  } catch {
+    return { ...EMPTY_OVERRIDES };
+  }
+}
+
+/** Persist the override document (upsert the single row, or atomic file write). */
 async function writeOverrides(ov: ContentOverrides): Promise<void> {
+  const doc = { ...ov, version: CONTENT_VERSION };
+  const sb = getSupabase();
+  if (sb) {
+    const { error } = await sb.from(TABLE).upsert({ id: 1, data: doc, updated_at: new Date().toISOString() });
+    if (error) throw new Error(`content overrides write failed: ${error.message}`);
+    return;
+  }
   await fs.mkdir(DATA_DIR, { recursive: true });
-  const body = JSON.stringify({ ...ov, version: CONTENT_VERSION }, null, 2);
+  const body = JSON.stringify(doc, null, 2);
   const tmp = `${FILE}.${process.pid}.tmp`;
   await fs.writeFile(tmp, body, "utf8");
   await fs.rename(tmp, FILE);
