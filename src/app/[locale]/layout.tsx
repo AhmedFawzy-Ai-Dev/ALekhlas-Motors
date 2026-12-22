@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
-import { Barlow_Condensed, Manrope, Cairo } from "next/font/google";
+import localFont from "next/font/local";
 import type { Locale } from "@/types";
 import { dir, isLocale, locales } from "@/i18n/config";
 import { getDictionary } from "@/i18n/getDictionary";
@@ -29,21 +29,32 @@ if(home&&!played&&!reduce){document.documentElement.classList.add('intro-active'
 setTimeout(function(){document.documentElement.classList.remove('intro-active');},9000);}
 }catch(e){}})();`;
 
-const display = Barlow_Condensed({
-  subsets: ["latin"],
-  weight: ["600", "700"],
+// Fonts are self-hosted (woff2 copied into src/fonts) so the production build
+// never depends on fetching from Google Fonts at build time.
+const display = localFont({
+  src: [
+    { path: "../../fonts/barlow-condensed-latin-600-normal.woff2", weight: "600", style: "normal" },
+    { path: "../../fonts/barlow-condensed-latin-700-normal.woff2", weight: "700", style: "normal" },
+  ],
   variable: "--font-display",
   display: "swap",
 });
-const body = Manrope({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const body = localFont({
+  src: [
+    { path: "../../fonts/manrope-latin-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "../../fonts/manrope-latin-500-normal.woff2", weight: "500", style: "normal" },
+    { path: "../../fonts/manrope-latin-600-normal.woff2", weight: "600", style: "normal" },
+    { path: "../../fonts/manrope-latin-700-normal.woff2", weight: "700", style: "normal" },
+  ],
   variable: "--font-body",
   display: "swap",
 });
-const arabic = Cairo({
-  subsets: ["arabic"],
-  weight: ["400", "600", "700"],
+const arabic = localFont({
+  src: [
+    { path: "../../fonts/cairo-arabic-400-normal.woff2", weight: "400", style: "normal" },
+    { path: "../../fonts/cairo-arabic-600-normal.woff2", weight: "600", style: "normal" },
+    { path: "../../fonts/cairo-arabic-700-normal.woff2", weight: "700", style: "normal" },
+  ],
   variable: "--font-arabic",
   display: "swap",
 });
