@@ -23,6 +23,7 @@ import { getRenderProfile } from "@/lib/device3d";
 import { cn } from "@/lib/cn";
 import { lt } from "@/lib/localize";
 import { Icon, type IconName } from "@/components/ui/Icon";
+import { ProductStageBackdrop } from "../ProductStageBackdrop";
 import { GLBModel } from "./GLBModel";
 
 export default function MotorcycleViewer3D({
@@ -128,8 +129,11 @@ export default function MotorcycleViewer3D({
       // here zooms the model instead of smooth-scrolling the page. The non-passive wheel
       // guard above then cancels the native scroll Lenis would otherwise leave to the browser.
       data-lenis-prevent
-      className="relative aspect-[4/3] overflow-hidden rounded-md border border-outline-variant bg-gradient-to-b from-surface-container to-surface"
+      className="relative aspect-[4/3] overflow-hidden rounded-md border border-outline-variant bg-surface-container"
     >
+      {/* Showroom hall behind the transparent WebGL canvas — the bike stands in the showroom. */}
+      <ProductStageBackdrop />
+
       <Canvas
         shadows={profile.shadows ? "soft" : false}
         dpr={profile.dpr}

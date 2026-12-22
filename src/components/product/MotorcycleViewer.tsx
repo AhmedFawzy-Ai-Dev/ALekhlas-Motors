@@ -11,6 +11,7 @@ import { resolveModel3D, type Resolved3D } from "@/lib/model3d";
 import { MODELS_INDEX_URL, modelKey } from "@/lib/uploads";
 import { detectWebGL } from "@/lib/device3d";
 import { ProductImage } from "./ProductImage";
+import { ProductStageBackdrop } from "./ProductStageBackdrop";
 import { MotorcycleViewer3DLazy } from "./MotorcycleViewer3DLazy";
 import { StatusBadge } from "@/components/ui/Badge";
 import { Icon } from "@/components/ui/Icon";
@@ -114,7 +115,9 @@ export function MotorcycleViewer({
         />
       ) : (
       <div className="relative aspect-[4/3] overflow-hidden rounded-md border border-outline-variant bg-surface-container">
-        <div className={cn("h-full w-full transition-transform duration-surface-enter ease-surface-enter", zoom && "scale-125")}>
+        {/* Showroom hall behind the product photo — shows through transparent/contained shots. */}
+        <ProductStageBackdrop />
+        <div className={cn("relative h-full w-full transition-transform duration-surface-enter ease-surface-enter", zoom && "scale-125")}>
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={`${colorId}-${angleId}-${mode}`}
