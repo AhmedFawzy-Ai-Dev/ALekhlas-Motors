@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { assertAdmin } from "@/lib/uploads.server";
+import { isAuthenticated } from "@/lib/admin-auth.server";
 import { getDictionary } from "@/i18n/getDictionary";
 import { isLocale } from "@/i18n/config";
 import { flattenStrings, type HomeSection, type HomeSectionId } from "@/lib/content";
@@ -60,7 +60,7 @@ async function refs(): Promise<Refs> {
 
 /** GET — token-gated: everything the admin content editor needs. */
 export async function GET(req: NextRequest) {
-  if (!assertAdmin(req.headers.get("x-admin-token"))) return unauthorized();
+  if (!isAuthenticated(req)) return unauthorized();
   const [overrides, motorcycles, branchList, categories, brandList, settings, home] = await Promise.all([
     readOverrides(),
     getMotorcycles(),
@@ -92,7 +92,7 @@ export async function GET(req: NextRequest) {
 
 /** POST — token-gated: a single content mutation described by `action`. */
 export async function POST(req: NextRequest) {
-  if (!assertAdmin(req.headers.get("x-admin-token"))) return unauthorized();
+  if (!isAuthenticated(req)) return unauthorized();
   const body = (await req.json().catch(() => null)) as { action?: string } & Record<string, unknown>;
   if (!body || typeof body.action !== "string") return bad("invalid");
   const r = await refs();

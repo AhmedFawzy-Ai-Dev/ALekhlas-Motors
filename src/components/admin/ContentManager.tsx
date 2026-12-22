@@ -39,7 +39,7 @@ const DICT = {
     homeT: { title: "Home-page sections", hint: "Show, hide and reorder the sections under the hero. The hero always stays at the top.", on: "Shown", off: "Hidden", up: "Move up", down: "Move down", save: "Save layout", sections: { categories: "Categories grid", brands: "Brand strip", featured: "Featured models", installment: "Installment banner", offers: "Offers & why us", wholesale: "Wholesale & branches" } },
     set: { title: "Contact & social", whatsapp: "WhatsApp number", whatsappHint: "International digits only, e.g. 201001234567. Drives every WhatsApp button.", social: "Social links", facebook: "Facebook URL", instagram: "Instagram URL", tiktok: "TikTok URL", youtube: "YouTube URL", socialHint: "Leave blank to hide an icon.", bgTitle: "Showroom backdrop", bgHint: "The background shown behind every product (photos, 3D model, catalog cards). Upload a photo of your showroom. WebP/JPEG/PNG, up to 10MB.", bgUpload: "Upload backdrop", bgReset: "Reset to default", bgDefault: "Using the built-in default backdrop." },
     hint: "Edits here change the live website immediately. No code or rebuild needed.",
-    locked: "Enter your admin token above to manage content.",
+    locked: "Sign in above to manage content.",
     save: "Save", saved: "Saved", delete: "Delete", add: "Add", cancel: "Cancel", create: "Create", edit: "Edit",
     reset: "Reset", resetDefault: "Reset to default", search: "Search…", none: "— not listed —",
     confirmDeleteModel: "Delete this model from the site?", confirmDeleteBranch: "Delete this branch?", confirmDeleteCat: "Delete this category?", confirmDeleteBrand: "Delete this brand?",
@@ -57,7 +57,7 @@ const DICT = {
     homeT: { title: "سكاشن الصفحة الرئيسية", hint: "اظهر، اخفي، ورتّب السكاشن اللي تحت الهيرو. الهيرو بيفضل دايمًا فوق.", on: "ظاهر", off: "مخفي", up: "تحريك لفوق", down: "تحريك لتحت", save: "حفظ الترتيب", sections: { categories: "شبكة الفئات", brands: "شريط الماركات", featured: "الموديلات المميّزة", installment: "بانر التقسيط", offers: "العروض وليه إحنا", wholesale: "الجملة والفروع" } },
     set: { title: "التواصل والسوشيال", whatsapp: "رقم الواتساب", whatsappHint: "أرقام دولية بس، مثال 201001234567. ده اللي بيتحكم في كل أزرار الواتساب.", social: "روابط السوشيال", facebook: "رابط فيسبوك", instagram: "رابط إنستجرام", tiktok: "رابط تيك توك", youtube: "رابط يوتيوب", socialHint: "سيبه فاضي عشان تخفي الأيقونة.", bgTitle: "خلفية الشوروم", bgHint: "الخلفية اللي بتظهر ورا كل منتج (الصور، الموديل 3D، كروت الكتالوج). ارفع صورة للمعرض بتاعك. WebP/JPEG/PNG، لحد 10 ميجا.", bgUpload: "رفع الخلفية", bgReset: "رجوع للافتراضي", bgDefault: "بتستخدم الخلفية الافتراضية." },
     hint: "التعديلات هنا بتغيّر الموقع الحيّ فورًا. من غير كود ولا إعادة بناء.",
-    locked: "اكتب توكن الأدمن فوق عشان تدير المحتوى.",
+    locked: "سجّل دخولك فوق عشان تدير المحتوى.",
     save: "حفظ", saved: "تم الحفظ", delete: "حذف", add: "إضافة", cancel: "إلغاء", create: "إنشاء", edit: "تعديل",
     reset: "استرجاع", resetDefault: "استرجاع الأصلي", search: "بحث…", none: "— غير متاح —",
     confirmDeleteModel: "تحذف الموديل ده من الموقع؟", confirmDeleteBranch: "تحذف الفرع ده؟", confirmDeleteCat: "تحذف الفئة دي؟", confirmDeleteBrand: "تحذف الماركة دي؟",
@@ -74,11 +74,11 @@ const DICT = {
 type SubTab = "pricing" | "models" | "featured" | "home" | "brands" | "branches" | "categories" | "settings" | "text";
 
 export function ContentManager({
-  token,
+  authed,
   locale,
   onToast,
 }: {
-  token: string;
+  authed: boolean;
   locale: Locale;
   onToast: Toast;
 }) {
@@ -89,16 +89,16 @@ export function ContentManager({
   const [loading, setLoading] = useState(false);
 
   const load = useCallback(async () => {
-    if (!token) {
+    if (!authed) {
       setData(null);
       return;
     }
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/content", { headers: { "x-admin-token": token }, cache: "no-store" });
+      const res = await fetch("/api/admin/content", { cache: "no-store" });
       if (!res.ok) {
         setData(null);
-        if (res.status === 401) onToast("err", locale === "ar" ? "توكن غير صحيح" : "Wrong admin token");
+        if (res.status === 401) onToast("err", locale === "ar" ? "الدخول انتهى، سجّل تاني" : "Session expired, sign in again");
         return;
       }
       setData((await res.json()) as ContentData);
@@ -107,7 +107,7 @@ export function ContentManager({
     } finally {
       setLoading(false);
     }
-  }, [token, onToast, locale]);
+  }, [authed, onToast, locale]);
 
   useEffect(() => {
     void load();
@@ -118,12 +118,12 @@ export function ContentManager({
       try {
         const res = await fetch("/api/admin/content", {
           method: "POST",
-          headers: { "x-admin-token": token, "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
         });
         const json = (await res.json().catch(() => ({}))) as { ok?: boolean };
         if (!res.ok || !json.ok) {
-          onToast("err", res.status === 401 ? (locale === "ar" ? "توكن غير صحيح" : "Wrong admin token") : t.err);
+          onToast("err", res.status === 401 ? (locale === "ar" ? "الدخول انتهى، سجّل تاني" : "Session expired, sign in again") : t.err);
           return false;
         }
         onToast("ok", t.saved);
@@ -134,10 +134,10 @@ export function ContentManager({
         return false;
       }
     },
-    [token, onToast, load, t, locale],
+    [onToast, load, t, locale],
   );
 
-  if (!token) return <Locked text={t.locked} />;
+  if (!authed) return <Locked text={t.locked} />;
 
   const tabs: { id: SubTab; label: string; icon: IconName }[] = [
     { id: "pricing", label: t.sub.pricing, icon: "CreditCard" },
@@ -189,7 +189,7 @@ export function ContentManager({
       ) : sub === "home" ? (
         <HomeEditor data={data} t={t} post={post} />
       ) : sub === "settings" ? (
-        <SettingsEditor data={data} t={t} post={post} token={token} reload={load} onToast={onToast} />
+        <SettingsEditor data={data} t={t} post={post} reload={load} onToast={onToast} />
       ) : (
         <StringsEditor data={data} t={t} locale={locale} post={post} />
       )}
@@ -1141,14 +1141,12 @@ function SettingsEditor({
   data,
   t,
   post,
-  token,
   reload,
   onToast,
 }: {
   data: ContentData;
   t: TT;
   post: Post;
-  token: string;
   reload: () => Promise<void>;
   onToast: Toast;
 }) {
@@ -1177,7 +1175,7 @@ function SettingsEditor({
     try {
       const fd = new FormData();
       fd.append("file", file);
-      const res = await fetch("/api/admin/site-asset", { method: "POST", headers: { "x-admin-token": token }, body: fd });
+      const res = await fetch("/api/admin/site-asset", { method: "POST", body: fd });
       const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !json.ok) {
         onToast("err", t.err);
@@ -1194,7 +1192,7 @@ function SettingsEditor({
   const resetBackdrop = async () => {
     setBgBusy(true);
     try {
-      const res = await fetch("/api/admin/site-asset", { method: "DELETE", headers: { "x-admin-token": token } });
+      const res = await fetch("/api/admin/site-asset", { method: "DELETE" });
       if (!res.ok) onToast("err", t.err);
       else {
         onToast("ok", t.saved);

@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getMotorcycles } from "@/lib/content.server";
 import { MAX_MODEL_BYTES, modelKey } from "@/lib/uploads";
-import { assertAdmin, saveProductModel, removeProductModel } from "@/lib/uploads.server";
+import { saveProductModel, removeProductModel } from "@/lib/uploads.server";
+import { isAuthenticated } from "@/lib/admin-auth.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ function isGlb(bytes: Buffer): boolean {
 
 /** POST multipart/form-data: brandId, modelSlug, file → saves an authentic GLB model. */
 export async function POST(req: NextRequest) {
-  if (!assertAdmin(req.headers.get("x-admin-token"))) return bad("unauthorized", 401);
+  if (!isAuthenticated(req)) return bad("unauthorized", 401);
 
   let form: FormData;
   try {
@@ -52,7 +53,7 @@ export async function POST(req: NextRequest) {
 
 /** DELETE ?brandId&modelSlug → removes an uploaded GLB. */
 export async function DELETE(req: NextRequest) {
-  if (!assertAdmin(req.headers.get("x-admin-token"))) return bad("unauthorized", 401);
+  if (!isAuthenticated(req)) return bad("unauthorized", 401);
 
   const { searchParams } = new URL(req.url);
   const brandId = (searchParams.get("brandId") ?? "").trim();

@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { assertAdmin } from "@/lib/uploads.server";
+import { isAuthenticated } from "@/lib/admin-auth.server";
 import { getImageAdjustments, setImageAdjust, clearImageAdjust } from "@/lib/content.server";
 
 export const runtime = "nodejs";
@@ -17,7 +17,7 @@ export async function GET() {
 
 /** POST { key, scale, x, y } → store the framing for one image (admin only). */
 export async function POST(req: NextRequest) {
-  if (!assertAdmin(req.headers.get("x-admin-token"))) return bad("unauthorized", 401);
+  if (!isAuthenticated(req)) return bad("unauthorized", 401);
 
   let body: { key?: unknown; scale?: unknown; x?: unknown; y?: unknown };
   try {
@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
 
 /** DELETE ?key=… → revert one image to the default framing (admin only). */
 export async function DELETE(req: NextRequest) {
-  if (!assertAdmin(req.headers.get("x-admin-token"))) return bad("unauthorized", 401);
+  if (!isAuthenticated(req)) return bad("unauthorized", 401);
   const key = req.nextUrl.searchParams.get("key")?.trim() ?? "";
   if (!key) return bad("missing key");
   await clearImageAdjust(key);

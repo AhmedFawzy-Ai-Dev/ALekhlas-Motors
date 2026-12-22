@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ALLOWED_IMAGE_TYPES, MAX_UPLOAD_BYTES } from "@/lib/uploads";
-import { assertAdmin, saveSiteAsset, removeSiteAsset } from "@/lib/uploads.server";
+import { saveSiteAsset, removeSiteAsset } from "@/lib/uploads.server";
+import { isAuthenticated } from "@/lib/admin-auth.server";
 import { setSettings } from "@/lib/content.server";
 
 export const runtime = "nodejs";
@@ -18,7 +19,7 @@ function bad(error: string, status = 400) {
  * the live site settings at it. One call uploads AND activates it.
  */
 export async function POST(req: NextRequest) {
-  if (!assertAdmin(req.headers.get("x-admin-token"))) return bad("unauthorized", 401);
+  if (!isAuthenticated(req)) return bad("unauthorized", 401);
 
   let form: FormData;
   try {
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest) {
 
 /** DELETE → removes the custom backdrop and reverts to the built-in default. */
 export async function DELETE(req: NextRequest) {
-  if (!assertAdmin(req.headers.get("x-admin-token"))) return bad("unauthorized", 401);
+  if (!isAuthenticated(req)) return bad("unauthorized", 401);
   await removeSiteAsset(SHOWROOM_BACKDROP);
   await setSettings({ showroomBackdrop: "" });
   return NextResponse.json({ ok: true });

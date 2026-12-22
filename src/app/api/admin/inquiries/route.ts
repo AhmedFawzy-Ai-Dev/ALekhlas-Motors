@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { assertAdmin } from "@/lib/uploads.server";
+import { isAuthenticated } from "@/lib/admin-auth.server";
 import { readInquiries, updateInquiryStatus, deleteInquiry } from "@/lib/inquiries.server";
 import { INQUIRY_STATUSES, type InquiryStatus } from "@/lib/inquiries";
 
@@ -10,7 +10,7 @@ const NO_STORE = { "Cache-Control": "no-store, max-age=0" };
 
 /** GET — token-gated list of customer inquiries (newest first). */
 export async function GET(req: NextRequest) {
-  if (!assertAdmin(req.headers.get("x-admin-token"))) {
+  if (!isAuthenticated(req)) {
     return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   }
   const inquiries = await readInquiries();
@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
 
 /** PATCH JSON { id, status } — update a lead's status (new | contacted). */
 export async function PATCH(req: NextRequest) {
-  if (!assertAdmin(req.headers.get("x-admin-token"))) {
+  if (!isAuthenticated(req)) {
     return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   }
   const body = (await req.json().catch(() => ({}))) as { id?: string; status?: string };
@@ -37,7 +37,7 @@ export async function PATCH(req: NextRequest) {
 
 /** DELETE ?id= — permanently remove a lead. */
 export async function DELETE(req: NextRequest) {
-  if (!assertAdmin(req.headers.get("x-admin-token"))) {
+  if (!isAuthenticated(req)) {
     return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   }
   const id = new URL(req.url).searchParams.get("id")?.trim() ?? "";

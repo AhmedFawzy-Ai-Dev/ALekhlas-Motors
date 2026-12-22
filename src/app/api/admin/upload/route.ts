@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { motorcycles } from "@/data/motorcycles";
 import { ALLOWED_IMAGE_TYPES, MAX_UPLOAD_BYTES, uploadKey } from "@/lib/uploads";
-import { assertAdmin, saveProductImage, removeProductImage } from "@/lib/uploads.server";
+import { saveProductImage, removeProductImage } from "@/lib/uploads.server";
+import { isAuthenticated } from "@/lib/admin-auth.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ function bad(error: string, status = 400) {
 
 /** POST multipart/form-data: brandId, modelSlug, colorId, angleId, file → saves an authentic product photo. */
 export async function POST(req: NextRequest) {
-  if (!assertAdmin(req.headers.get("x-admin-token"))) {
+  if (!isAuthenticated(req)) {
     return bad("unauthorized", 401);
   }
 
@@ -53,7 +54,7 @@ export async function POST(req: NextRequest) {
 
 /** DELETE ?brandId&modelSlug&colorId&angleId → removes an uploaded photo (reverts to placeholder). */
 export async function DELETE(req: NextRequest) {
-  if (!assertAdmin(req.headers.get("x-admin-token"))) {
+  if (!isAuthenticated(req)) {
     return bad("unauthorized", 401);
   }
   const { searchParams } = new URL(req.url);

@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { assertAdmin } from "@/lib/uploads.server";
+import { isAuthenticated } from "@/lib/admin-auth.server";
 import { readInquiries } from "@/lib/inquiries.server";
 import { inquiriesToCsv } from "@/lib/inquiries";
 
@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 /** GET — token-gated CSV export of all leads (fetched with the admin token header). */
 export async function GET(req: NextRequest) {
-  if (!assertAdmin(req.headers.get("x-admin-token"))) {
+  if (!isAuthenticated(req)) {
     return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   }
   const rows = await readInquiries(10_000);

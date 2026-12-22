@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { cn } from "@/lib/cn";
 import {
@@ -79,8 +79,6 @@ export interface AdminStrings {
   dash: DashStrings;
 }
 
-const TOKEN_STORAGE_KEY = "alekhlas_admin_token";
-
 type Toast = { kind: "ok" | "err"; text: string } | null;
 
 export function AdminDashboard({
@@ -101,7 +99,8 @@ export function AdminDashboard({
   t: AdminStrings;
 }) {
   const [view, setView] = useState<"overview" | "content" | "leads" | "media">("overview");
-  const [token, setToken] = useState("");
+  const [authed, setAuthed] = useState<boolean | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
   const [index, setIndex] = useState<UploadsIndex>({});
   const [modelIndex, setModelIndex] = useState<ModelsIndex>({});
   const [adjustIndex, setAdjustIndex] = useState<ImageAdjustIndex>({});
@@ -114,14 +113,19 @@ export function AdminDashboard({
   const [loadingInq, setLoadingInq] = useState(false);
   const [busyInq, setBusyInq] = useState<string | null>(null);
 
-  useEffect(() => {
+  const checkSession = useCallback(async () => {
     try {
-      const saved = localStorage.getItem(TOKEN_STORAGE_KEY);
-      if (saved) setToken(saved);
+      const res = await fetch("/api/admin/session", { cache: "no-store" });
+      const data = (await res.json().catch(() => ({}))) as { authenticated?: boolean };
+      setAuthed(Boolean(data.authenticated));
     } catch {
-      /* ignore */
+      setAuthed(false);
     }
   }, []);
+
+  useEffect(() => {
+    void checkSession();
+  }, [checkSession]);
 
   const refreshIndex = useCallback(async () => {
     try {
@@ -168,29 +172,55 @@ export function AdminDashboard({
     return () => window.clearTimeout(id);
   }, [toast]);
 
-  const saveToken = (value: string) => {
-    setToken(value);
+  const login = useCallback(
+    async (username: string, password: string): Promise<boolean> => {
+      setAuthBusy(true);
+      try {
+        const res = await fetch("/api/admin/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password }),
+        });
+        if (!res.ok) {
+          setToast({ kind: "err", text: t.authError });
+          return false;
+        }
+        setAuthed(true);
+        return true;
+      } catch {
+        setToast({ kind: "err", text: t.authError });
+        return false;
+      } finally {
+        setAuthBusy(false);
+      }
+    },
+    [t],
+  );
+
+  const logout = useCallback(async () => {
     try {
-      localStorage.setItem(TOKEN_STORAGE_KEY, value);
+      await fetch("/api/admin/logout", { method: "POST" });
     } catch {
       /* ignore */
     }
-  };
+    setAuthed(false);
+    setInquiries(null);
+  }, []);
 
   const loadInquiries = useCallback(async () => {
-    if (!token) {
+    if (!authed) {
       setInquiries(null);
       return;
     }
     setLoadingInq(true);
     try {
-      const res = await fetch("/api/admin/inquiries", {
-        headers: { "x-admin-token": token },
-        cache: "no-store",
-      });
+      const res = await fetch("/api/admin/inquiries", { cache: "no-store" });
       if (!res.ok) {
         setInquiries(null);
-        if (res.status === 401) setToast({ kind: "err", text: t.authError });
+        if (res.status === 401) {
+          setAuthed(false);
+          setToast({ kind: "err", text: t.authError });
+        }
         return;
       }
       const data = (await res.json()) as { ok?: boolean; inquiries?: Inquiry[] };
@@ -200,7 +230,7 @@ export function AdminDashboard({
     } finally {
       setLoadingInq(false);
     }
-  }, [token, t]);
+  }, [authed, t]);
 
   useEffect(() => {
     void loadInquiries();
@@ -208,12 +238,12 @@ export function AdminDashboard({
 
   const setLeadStatus = useCallback(
     async (id: string, status: InquiryStatus) => {
-      if (!token) return;
+      if (!authed) return;
       setBusyInq(id);
       try {
         const res = await fetch("/api/admin/inquiries", {
           method: "PATCH",
-          headers: { "x-admin-token": token, "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ id, status }),
         });
         if (!res.ok) {
@@ -228,18 +258,17 @@ export function AdminDashboard({
         setBusyInq(null);
       }
     },
-    [token, t],
+    [authed, t],
   );
 
   const removeLead = useCallback(
     async (id: string) => {
-      if (!token) return;
+      if (!authed) return;
       if (!window.confirm(t.confirmDelete)) return;
       setBusyInq(id);
       try {
         const res = await fetch(`/api/admin/inquiries?id=${encodeURIComponent(id)}`, {
           method: "DELETE",
-          headers: { "x-admin-token": token },
         });
         if (!res.ok) {
           setToast({ kind: "err", text: res.status === 401 ? t.authError : t.actionError });
@@ -253,16 +282,13 @@ export function AdminDashboard({
         setBusyInq(null);
       }
     },
-    [token, t],
+    [authed, t],
   );
 
   const exportCsv = useCallback(async () => {
-    if (!token) return;
+    if (!authed) return;
     try {
-      const res = await fetch("/api/admin/inquiries/export", {
-        headers: { "x-admin-token": token },
-        cache: "no-store",
-      });
+      const res = await fetch("/api/admin/inquiries/export", { cache: "no-store" });
       if (!res.ok) {
         setToast({ kind: "err", text: res.status === 401 ? t.authError : t.actionError });
         return;
@@ -279,7 +305,7 @@ export function AdminDashboard({
     } catch {
       setToast({ kind: "err", text: t.actionError });
     }
-  }, [token, t]);
+  }, [authed, t]);
 
   const upload = useCallback(
     async (m: AdminModel, colorId: string, angleId: string, file: File) => {
@@ -294,7 +320,6 @@ export function AdminDashboard({
         fd.set("file", file);
         const res = await fetch("/api/admin/upload", {
           method: "POST",
-          headers: { "x-admin-token": token },
           body: fd,
         });
         const data = (await res.json().catch(() => ({}))) as { ok?: boolean; path?: string; error?: string };
@@ -312,7 +337,7 @@ export function AdminDashboard({
         setBusyKey(null);
       }
     },
-    [token, t],
+    [t],
   );
 
   const remove = useCallback(
@@ -323,7 +348,6 @@ export function AdminDashboard({
         const qs = new URLSearchParams({ brandId: m.brandId, modelSlug: m.slug, colorId, angleId });
         const res = await fetch(`/api/admin/upload?${qs.toString()}`, {
           method: "DELETE",
-          headers: { "x-admin-token": token },
         });
         const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
         if (!res.ok || !data.ok) {
@@ -343,7 +367,7 @@ export function AdminDashboard({
         setBusyKey(null);
       }
     },
-    [token, t],
+    [t],
   );
 
   const saveAdjust = useCallback(
@@ -352,7 +376,7 @@ export function AdminDashboard({
       try {
         const res = await fetch("/api/admin/image-adjust", {
           method: "POST",
-          headers: { "x-admin-token": token, "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ key, ...adjust }),
         });
         if (!res.ok) {
@@ -368,7 +392,7 @@ export function AdminDashboard({
         setBusyAdjustKey(null);
       }
     },
-    [token, t],
+    [t],
   );
 
   const resetAdjust = useCallback(
@@ -377,7 +401,6 @@ export function AdminDashboard({
       try {
         const res = await fetch(`/api/admin/image-adjust?key=${encodeURIComponent(key)}`, {
           method: "DELETE",
-          headers: { "x-admin-token": token },
         });
         if (!res.ok) {
           setToast({ kind: "err", text: res.status === 401 ? t.authError : t.actionError });
@@ -396,7 +419,7 @@ export function AdminDashboard({
         setBusyAdjustKey(null);
       }
     },
-    [token, t],
+    [t],
   );
 
   const uploadModel = useCallback(
@@ -410,7 +433,6 @@ export function AdminDashboard({
         fd.set("file", file);
         const res = await fetch("/api/admin/model", {
           method: "POST",
-          headers: { "x-admin-token": token },
           body: fd,
         });
         const data = (await res.json().catch(() => ({}))) as { ok?: boolean; path?: string; error?: string };
@@ -426,7 +448,7 @@ export function AdminDashboard({
         setBusyModelKey(null);
       }
     },
-    [token, t],
+    [t],
   );
 
   const removeModel = useCallback(
@@ -437,7 +459,6 @@ export function AdminDashboard({
         const qs = new URLSearchParams({ brandId: m.brandId, modelSlug: m.slug });
         const res = await fetch(`/api/admin/model?${qs.toString()}`, {
           method: "DELETE",
-          headers: { "x-admin-token": token },
         });
         const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
         if (!res.ok || !data.ok) {
@@ -456,7 +477,7 @@ export function AdminDashboard({
         setBusyModelKey(null);
       }
     },
-    [token, t],
+    [t],
   );
 
   const uploadedCount = useMemo(() => Object.keys(index).length, [index]);
@@ -477,22 +498,29 @@ export function AdminDashboard({
           </p>
         </header>
 
-        {/* Admin token gate */}
-        <div className="flex flex-col gap-gutter-sm rounded-md border border-outline-variant bg-surface-container p-gutter-lg">
-          <label htmlFor="admin-token" className="font-label text-label-md text-on-surface">
-            {t.tokenLabel}
-          </label>
-          <input
-            id="admin-token"
-            type="password"
-            value={token}
-            onChange={(e) => saveToken(e.target.value)}
-            autoComplete="off"
-            className="max-w-md rounded border border-outline-variant bg-surface px-gutter-md py-2 font-body text-body-md text-on-surface outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/40"
-            placeholder="ADMIN_TOKEN"
-          />
-          <p className="font-body text-body-sm text-on-surface-variant">{t.tokenHint}</p>
-        </div>
+        {authed === null ? (
+          <p className="font-body text-body-md text-on-surface-variant">
+            {locale === "ar" ? "بيتم التحقق…" : "Checking…"}
+          </p>
+        ) : !authed ? (
+          <LoginForm busy={authBusy} locale={locale} onLogin={login} />
+        ) : (
+          <>
+            {/* Signed-in bar */}
+            <div className="flex flex-wrap items-center justify-between gap-gutter-sm rounded-md border border-outline-variant bg-surface-container px-gutter-lg py-gutter-sm">
+              <span className="inline-flex items-center gap-gutter-sm font-label text-label-md text-on-surface">
+                <Icon name="Check" className="h-4 w-4 text-primary" />
+                {locale === "ar" ? "مسجّل دخول كأدمن" : "Signed in as admin"}
+              </span>
+              <button
+                type="button"
+                onClick={() => void logout()}
+                className="inline-flex items-center gap-1.5 rounded border border-outline-variant px-gutter-md py-1.5 font-label text-label-sm text-on-surface-variant hover:border-warning"
+              >
+                <Icon name="X" className="h-3.5 w-3.5" />
+                {locale === "ar" ? "تسجيل خروج" : "Log out"}
+              </button>
+            </div>
 
         {/* View tabs */}
         <div className="flex gap-gutter-xs rounded-md border border-outline-variant bg-surface-container p-1">
@@ -530,7 +558,7 @@ export function AdminDashboard({
             catalog={catalog}
             leads={inquiries}
             loading={loadingInq}
-            tokenPresent={token.length > 0}
+            tokenPresent={authed === true}
             modelNames={modelNames}
             branchNames={branchNames}
             locale={locale as Locale}
@@ -540,7 +568,7 @@ export function AdminDashboard({
 
         {view === "content" && (
           <ContentManager
-            token={token}
+            authed={authed === true}
             locale={locale as Locale}
             onToast={(kind, text) => setToast({ kind: kind === "ok" ? "ok" : "err", text })}
           />
@@ -558,7 +586,7 @@ export function AdminDashboard({
               <button
                 type="button"
                 onClick={() => void exportCsv()}
-                disabled={!token || !inquiries || inquiries.length === 0}
+                disabled={!authed || !inquiries || inquiries.length === 0}
                 className="inline-flex items-center gap-1 rounded border border-outline-variant px-2 py-1 font-label text-label-sm text-on-surface-variant hover:border-primary disabled:opacity-50"
               >
                 <Icon name="Download" className="h-3.5 w-3.5" />
@@ -567,7 +595,7 @@ export function AdminDashboard({
               <button
                 type="button"
                 onClick={() => void loadInquiries()}
-                disabled={!token || loadingInq}
+                disabled={!authed || loadingInq}
                 className="inline-flex items-center gap-1 rounded border border-outline-variant px-2 py-1 font-label text-label-sm text-on-surface-variant hover:border-primary disabled:opacity-50"
               >
                 <Icon name="RotateCw" className="h-3.5 w-3.5" />
@@ -576,7 +604,7 @@ export function AdminDashboard({
             </div>
           </div>
 
-          {!token ? (
+          {!authed ? (
             <p className="font-body text-body-sm text-on-surface-variant">{t.inquiriesHint}</p>
           ) : inquiries && inquiries.length === 0 ? (
             <p className="font-body text-body-sm text-on-surface-variant">{t.noInquiries}</p>
@@ -667,7 +695,7 @@ export function AdminDashboard({
               bust={bust}
               busyKey={busyKey}
               busyAdjustKey={busyAdjustKey}
-              tokenPresent={token.length > 0}
+              tokenPresent={authed === true}
               backdrop={backdrop}
               locale={locale}
               has3d={Boolean(has3d[`${m.brandId}/${m.slug}`])}
@@ -683,6 +711,8 @@ export function AdminDashboard({
             />
           ))}
         </div>
+        )}
+          </>
         )}
       </div>
 
@@ -700,6 +730,68 @@ export function AdminDashboard({
         </div>
       )}
     </div>
+  );
+}
+
+/** Username + password login shown until the admin session is established. */
+function LoginForm({
+  busy,
+  locale,
+  onLogin,
+}: {
+  busy: boolean;
+  locale: string;
+  onLogin: (username: string, password: string) => Promise<boolean>;
+}) {
+  const ar = locale === "ar";
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    const ok = await onLogin(username.trim(), password);
+    if (ok) setPassword("");
+  };
+
+  const field =
+    "rounded border border-outline-variant bg-surface px-gutter-md py-2 font-body text-body-md text-on-surface outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/40";
+
+  return (
+    <form
+      onSubmit={(e) => void submit(e)}
+      className="flex w-full max-w-sm flex-col gap-gutter-md rounded-md border border-outline-variant bg-surface-container p-gutter-lg"
+    >
+      <h2 className="font-title text-title-md text-on-surface">{ar ? "تسجيل دخول الأدمن" : "Admin login"}</h2>
+      <label className="flex flex-col gap-1">
+        <span className="font-label text-label-sm text-on-surface-variant">{ar ? "اسم المستخدم" : "Username"}</span>
+        <input
+          type="text"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          autoComplete="username"
+          className={field}
+        />
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className="font-label text-label-sm text-on-surface-variant">{ar ? "كلمة السر" : "Password"}</span>
+        <input
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete="current-password"
+          className={field}
+        />
+      </label>
+      <button
+        type="submit"
+        disabled={busy || !username || !password}
+        className="inline-flex items-center justify-center gap-1.5 rounded-md border border-primary bg-primary px-gutter-md py-2 font-label text-label-md text-on-primary disabled:opacity-50"
+      >
+        <Icon name="Check" className="h-4 w-4" />
+        {busy ? (ar ? "جاري الدخول…" : "Signing in…") : ar ? "دخول" : "Sign in"}
+      </button>
+    </form>
   );
 }
 
