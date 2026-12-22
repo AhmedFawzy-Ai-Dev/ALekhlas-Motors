@@ -42,6 +42,17 @@ grant usage on schema public to anon, authenticated, service_role;
 grant all privileges on all tables in schema public to anon, authenticated, service_role;
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 
+-- 2c) Key/value store for small mutable JSON docs (the media indexes:
+--     media_uploads_index + media_models_index). In Postgres, not Storage,
+--     because Storage reads are CDN-cached and would serve a stale index.
+create table if not exists public.app_kv (
+  key        text primary key,
+  data       jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table public.app_kv enable row level security;
+grant all privileges on public.app_kv to anon, authenticated, service_role;
+
 -- 3) Storage bucket for authentic product media (GLB models + photos).
 --    (The server also creates this automatically on first upload; this is a
 --     safe no-op if it already exists.)

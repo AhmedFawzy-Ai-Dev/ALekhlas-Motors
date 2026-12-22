@@ -20,6 +20,11 @@ export function getSupabase(): SupabaseClient | null {
   if (!cached) {
     cached = createClient(url, secret, {
       auth: { persistSession: false, autoRefreshToken: false },
+      global: {
+        // Next.js App Router caches fetch() GETs by default, which would serve a
+        // stale read right after a write. Force every REST call to be uncached.
+        fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }),
+      },
     });
   }
   return cached;

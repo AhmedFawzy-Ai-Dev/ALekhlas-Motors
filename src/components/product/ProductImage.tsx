@@ -95,7 +95,7 @@ export function ProductImage({
           fill
           sizes={sizes}
           priority={priority}
-          unoptimized={src.startsWith("/api/")}
+          unoptimized={src.startsWith("/api/") || /^https?:\/\//.test(src)}
           onLoad={() => setLoaded(true)}
           onError={() => setFailed(true)}
           className={cn(
