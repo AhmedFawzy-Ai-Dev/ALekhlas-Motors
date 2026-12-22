@@ -48,6 +48,33 @@ export function mergeSettings(ov?: Partial<SiteSettings>): SiteSettings {
   };
 }
 
+/**
+ * Per-image framing for an admin-uploaded cut-out shown on the showroom stage:
+ * `scale` zooms the bike (1 = fill the frame height), `x`/`y` nudge it in percent
+ * of the frame (positive y = down). Lets the dealer frame each photo on the stage.
+ */
+export interface ImageAdjust {
+  scale: number;
+  x: number;
+  y: number;
+}
+
+/** Default framing — matches the built-in grounded cut-out look (0.72, centred). */
+export const DEFAULT_IMAGE_ADJUST: ImageAdjust = { scale: 0.72, x: 0, y: 0 };
+
+/** Clamp a stored/incoming adjustment into safe ranges, filling defaults. */
+export function clampImageAdjust(raw: Partial<ImageAdjust> | undefined | null): ImageAdjust {
+  const num = (v: unknown, def: number, min: number, max: number): number => {
+    const n = typeof v === "number" ? v : Number(v);
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def;
+  };
+  return {
+    scale: num(raw?.scale, DEFAULT_IMAGE_ADJUST.scale, 0.3, 1.5),
+    x: num(raw?.x, 0, -50, 50),
+    y: num(raw?.y, 0, -50, 50),
+  };
+}
+
 /** The toggleable/reorderable sections of the home page (Hero is always first). */
 export type HomeSectionId = "categories" | "brands" | "featured" | "installment" | "offers" | "wholesale";
 
@@ -110,6 +137,8 @@ export interface ContentOverrides {
   settings?: Partial<SiteSettings>;
   /** Home-page section visibility + order (Hero excluded — always shown first). */
   home?: HomeSection[];
+  /** Per-image stage framing, keyed by "<brand>/<model>/<color>/<angle>". */
+  imageAdjust?: Record<string, ImageAdjust>;
 }
 
 export const EMPTY_OVERRIDES: ContentOverrides = { version: CONTENT_VERSION };

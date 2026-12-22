@@ -6,13 +6,19 @@ import { cn } from "@/lib/cn";
 import {
   UPLOADS_INDEX_URL,
   MODELS_INDEX_URL,
+  IMAGE_ADJUST_INDEX_URL,
   uploadKey,
   modelKey,
+  imageAdjustStyle,
   type UploadsIndex,
   type ModelsIndex,
+  type ImageAdjustIndex,
 } from "@/lib/uploads";
+import { clampImageAdjust, DEFAULT_IMAGE_ADJUST, type ImageAdjust } from "@/lib/content";
 import type { Inquiry, InquiryStatus } from "@/lib/inquiries";
-import { invalidateUploadsIndex } from "@/components/product/ProductImage";
+import { invalidateUploadsIndex, invalidateAdjustIndex } from "@/components/product/ProductImage";
+import { useSiteSettings } from "@/components/providers/SiteSettingsProvider";
+import { DEFAULT_SHOWROOM_BACKDROP } from "@/components/product/ProductStageBackdrop";
 import { DashboardOverview, type DashStrings } from "./DashboardOverview";
 import { ContentManager } from "./ContentManager";
 import type { CatalogStats } from "@/lib/dashboard";
@@ -98,8 +104,10 @@ export function AdminDashboard({
   const [token, setToken] = useState("");
   const [index, setIndex] = useState<UploadsIndex>({});
   const [modelIndex, setModelIndex] = useState<ModelsIndex>({});
+  const [adjustIndex, setAdjustIndex] = useState<ImageAdjustIndex>({});
   const [bust, setBust] = useState<Record<string, number>>({});
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [busyAdjustKey, setBusyAdjustKey] = useState<string | null>(null);
   const [busyModelKey, setBusyModelKey] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast>(null);
   const [inquiries, setInquiries] = useState<Inquiry[] | null>(null);
@@ -140,6 +148,19 @@ export function AdminDashboard({
   useEffect(() => {
     void refreshModels();
   }, [refreshModels]);
+
+  const refreshAdjust = useCallback(async () => {
+    try {
+      const res = await fetch(`${IMAGE_ADJUST_INDEX_URL}?t=${Date.now()}`, { cache: "no-store" });
+      setAdjustIndex(res.ok ? ((await res.json()) as ImageAdjustIndex) : {});
+    } catch {
+      setAdjustIndex({});
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshAdjust();
+  }, [refreshAdjust]);
 
   useEffect(() => {
     if (!toast) return;
@@ -325,6 +346,59 @@ export function AdminDashboard({
     [token, t],
   );
 
+  const saveAdjust = useCallback(
+    async (key: string, adjust: ImageAdjust) => {
+      setBusyAdjustKey(key);
+      try {
+        const res = await fetch("/api/admin/image-adjust", {
+          method: "POST",
+          headers: { "x-admin-token": token, "Content-Type": "application/json" },
+          body: JSON.stringify({ key, ...adjust }),
+        });
+        if (!res.ok) {
+          setToast({ kind: "err", text: res.status === 401 ? t.authError : t.actionError });
+          return;
+        }
+        setAdjustIndex((prev) => ({ ...prev, [key]: clampImageAdjust(adjust) }));
+        invalidateAdjustIndex();
+        setToast({ kind: "ok", text: t.statusUpdated });
+      } catch {
+        setToast({ kind: "err", text: t.actionError });
+      } finally {
+        setBusyAdjustKey(null);
+      }
+    },
+    [token, t],
+  );
+
+  const resetAdjust = useCallback(
+    async (key: string) => {
+      setBusyAdjustKey(key);
+      try {
+        const res = await fetch(`/api/admin/image-adjust?key=${encodeURIComponent(key)}`, {
+          method: "DELETE",
+          headers: { "x-admin-token": token },
+        });
+        if (!res.ok) {
+          setToast({ kind: "err", text: res.status === 401 ? t.authError : t.actionError });
+          return;
+        }
+        setAdjustIndex((prev) => {
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
+        invalidateAdjustIndex();
+        setToast({ kind: "ok", text: t.statusUpdated });
+      } catch {
+        setToast({ kind: "err", text: t.actionError });
+      } finally {
+        setBusyAdjustKey(null);
+      }
+    },
+    [token, t],
+  );
+
   const uploadModel = useCallback(
     async (m: AdminModel, file: File) => {
       const key = modelKey(m.brandId, m.slug);
@@ -386,6 +460,8 @@ export function AdminDashboard({
   );
 
   const uploadedCount = useMemo(() => Object.keys(index).length, [index]);
+  const { showroomBackdrop } = useSiteSettings();
+  const backdrop = showroomBackdrop || DEFAULT_SHOWROOM_BACKDROP;
 
   return (
     <div className="bg-surface py-section-sm">
@@ -587,15 +663,21 @@ export function AdminDashboard({
               key={`${m.brandId}/${m.slug}`}
               model={m}
               index={index}
+              adjustIndex={adjustIndex}
               bust={bust}
               busyKey={busyKey}
+              busyAdjustKey={busyAdjustKey}
               tokenPresent={token.length > 0}
+              backdrop={backdrop}
+              locale={locale}
               has3d={Boolean(has3d[`${m.brandId}/${m.slug}`])}
               modelRegistered={Boolean(modelIndex[modelKey(m.brandId, m.slug)])}
               modelBusy={busyModelKey === modelKey(m.brandId, m.slug)}
               t={t}
               onUpload={upload}
               onRemove={remove}
+              onSaveAdjust={saveAdjust}
+              onResetAdjust={resetAdjust}
               onUploadModel={uploadModel}
               onRemoveModel={removeModel}
             />
@@ -624,29 +706,41 @@ export function AdminDashboard({
 function ModelCard({
   model: m,
   index,
+  adjustIndex,
   bust,
   busyKey,
+  busyAdjustKey,
   tokenPresent,
+  backdrop,
+  locale,
   has3d,
   modelRegistered,
   modelBusy,
   t,
   onUpload,
   onRemove,
+  onSaveAdjust,
+  onResetAdjust,
   onUploadModel,
   onRemoveModel,
 }: {
   model: AdminModel;
   index: UploadsIndex;
+  adjustIndex: ImageAdjustIndex;
   bust: Record<string, number>;
   busyKey: string | null;
+  busyAdjustKey: string | null;
   tokenPresent: boolean;
+  backdrop: string;
+  locale: string;
   has3d: boolean;
   modelRegistered: boolean;
   modelBusy: boolean;
   t: AdminStrings;
   onUpload: (m: AdminModel, colorId: string, angleId: string, file: File) => void;
   onRemove: (m: AdminModel, colorId: string, angleId: string) => void;
+  onSaveAdjust: (key: string, adjust: ImageAdjust) => void;
+  onResetAdjust: (key: string) => void;
   onUploadModel: (m: AdminModel, file: File) => void;
   onRemoveModel: (m: AdminModel) => void;
 }) {
@@ -704,14 +798,21 @@ function ModelCard({
           return (
             <AngleSlot
               key={a.id}
+              adjustKey={key}
               label={a.label}
               path={path}
               bust={bust[key]}
               busy={busy}
               disabled={!tokenPresent}
+              backdrop={backdrop}
+              locale={locale}
+              adjust={adjustIndex[key]}
+              adjustBusy={busyAdjustKey === key}
               t={t}
               onPick={(file) => onUpload(m, colorId, a.id, file)}
               onRemove={() => onRemove(m, colorId, a.id)}
+              onSaveAdjust={onSaveAdjust}
+              onResetAdjust={onResetAdjust}
             />
           );
         })}
@@ -777,91 +878,263 @@ function ModelCard({
 }
 
 function AngleSlot({
+  adjustKey,
   label,
   path,
   bust,
   busy,
   disabled,
+  backdrop,
+  locale,
+  adjust,
+  adjustBusy,
   t,
   onPick,
   onRemove,
+  onSaveAdjust,
+  onResetAdjust,
 }: {
+  adjustKey: string;
   label: string;
   path?: string;
   bust?: number;
   busy: boolean;
   disabled: boolean;
+  backdrop: string;
+  locale: string;
+  adjust?: ImageAdjust;
+  adjustBusy: boolean;
   t: AdminStrings;
   onPick: (file: File) => void;
   onRemove: () => void;
+  onSaveAdjust: (key: string, adjust: ImageAdjust) => void;
+  onResetAdjust: (key: string) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const registered = Boolean(path);
   const thumbSrc = path ? `${path}${bust ? `?v=${bust}` : ""}` : null;
 
+  const ar = locale === "ar";
+  const tx = {
+    adjust: ar ? "تظبيط العرض" : "Adjust",
+    title: ar ? "ظبّط الصورة على خلفية الشوروم" : "Frame on the showroom backdrop",
+    zoom: ar ? "تكبير / تصغير" : "Zoom",
+    horizontal: ar ? "يمين / شمال" : "Horizontal",
+    vertical: ar ? "فوق / تحت" : "Vertical",
+    save: ar ? "حفظ" : "Save",
+    reset: ar ? "رجوع للافتراضي" : "Reset",
+    close: ar ? "إغلاق" : "Close",
+    hint: ar
+      ? "اسحب الشرائط لحد ما الموتوسيكل يبقى في مكانه جوه الشوروم، وبعدين احفظ."
+      : "Drag the sliders until the bike sits right inside the showroom, then save.",
+  };
+
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<ImageAdjust>(adjust ? clampImageAdjust(adjust) : DEFAULT_IMAGE_ADJUST);
+
+  const openEditor = () => {
+    setDraft(adjust ? clampImageAdjust(adjust) : DEFAULT_IMAGE_ADJUST);
+    setEditing(true);
+  };
+
   return (
-    <li className="flex items-center justify-between gap-gutter-sm rounded border border-outline-variant bg-surface px-gutter-md py-2">
-      <span className="flex items-center gap-gutter-sm">
-        <span className="relative h-10 w-14 shrink-0 overflow-hidden rounded bg-surface-container-low">
-          {thumbSrc ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={thumbSrc} alt="" className="h-full w-full object-cover" />
-          ) : (
-            <span className="flex h-full w-full items-center justify-center">
-              <Icon name="ImageIcon" className="h-4 w-4 text-outline" />
-            </span>
-          )}
-        </span>
-        <span className="font-body text-body-sm text-on-surface">{label}</span>
-      </span>
-
-      <span className="flex items-center gap-gutter-sm">
-        <span
-          className={cn(
-            "inline-flex items-center gap-1.5 rounded-sm px-2 py-0.5 font-label text-label-sm",
-            registered
-              ? "bg-success-container text-on-success-container"
-              : "bg-warning-container text-on-warning-container",
-          )}
-        >
-          <Icon name={registered ? "Check" : "ImageIcon"} className="h-3.5 w-3.5" />
-          {registered ? t.registered : t.placeholderActive}
+    <li className="flex flex-col gap-gutter-sm rounded border border-outline-variant bg-surface px-gutter-md py-2">
+      <div className="flex items-center justify-between gap-gutter-sm">
+        <span className="flex items-center gap-gutter-sm">
+          <span className="relative h-10 w-14 shrink-0 overflow-hidden rounded bg-surface-container-low">
+            {thumbSrc ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={thumbSrc} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <span className="flex h-full w-full items-center justify-center">
+                <Icon name="ImageIcon" className="h-4 w-4 text-outline" />
+              </span>
+            )}
+          </span>
+          <span className="font-body text-body-sm text-on-surface">{label}</span>
         </span>
 
-        {registered && (
+        <span className="flex items-center gap-gutter-sm">
+          {registered && (
+            <button
+              type="button"
+              onClick={() => (editing ? setEditing(false) : openEditor())}
+              disabled={disabled}
+              aria-pressed={editing}
+              title={disabled ? t.tokenLabel : undefined}
+              className={cn(
+                "inline-flex items-center gap-1 rounded border px-2 py-1 font-label text-label-sm disabled:opacity-50",
+                editing
+                  ? "border-primary bg-primary/10 text-primary"
+                  : "border-outline-variant text-on-surface-variant hover:border-primary/60",
+              )}
+            >
+              <Icon name="SlidersHorizontal" className="h-3.5 w-3.5" />
+              {tx.adjust}
+            </button>
+          )}
+
+          {registered && (
+            <button
+              type="button"
+              onClick={onRemove}
+              disabled={busy || disabled}
+              className="inline-flex items-center gap-1 rounded border border-outline-variant px-2 py-1 font-label text-label-sm text-on-surface-variant hover:border-warning disabled:opacity-50"
+            >
+              <Icon name="X" className="h-3.5 w-3.5" />
+              {t.remove}
+            </button>
+          )}
+
           <button
             type="button"
-            onClick={onRemove}
+            onClick={() => inputRef.current?.click()}
             disabled={busy || disabled}
-            className="inline-flex items-center gap-1 rounded border border-outline-variant px-2 py-1 font-label text-label-sm text-on-surface-variant hover:border-warning disabled:opacity-50"
+            title={disabled ? t.tokenLabel : undefined}
+            className="inline-flex items-center gap-1 rounded border border-primary bg-primary/10 px-2 py-1 font-label text-label-sm text-primary hover:bg-primary/20 disabled:opacity-50"
           >
-            <Icon name="X" className="h-3.5 w-3.5" />
-            {t.remove}
+            <Icon name="Upload" className="h-3.5 w-3.5" />
+            {busy ? t.uploading : registered ? t.uploadCta : t.chooseFile}
           </button>
-        )}
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/webp,image/jpeg,image/png,image/avif"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) onPick(file);
+              e.target.value = "";
+            }}
+          />
+        </span>
+      </div>
 
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          disabled={busy || disabled}
-          title={disabled ? t.tokenLabel : undefined}
-          className="inline-flex items-center gap-1 rounded border border-primary bg-primary/10 px-2 py-1 font-label text-label-sm text-primary hover:bg-primary/20 disabled:opacity-50"
-        >
-          <Icon name="Upload" className="h-3.5 w-3.5" />
-          {busy ? t.uploading : registered ? t.uploadCta : t.chooseFile}
-        </button>
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/webp,image/jpeg,image/png,image/avif"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) onPick(file);
-            e.target.value = "";
-          }}
-        />
-      </span>
+      {/* Framing editor: live preview of the cut-out on the showroom backdrop + sliders. */}
+      {editing && registered && thumbSrc && (
+        <div className="flex flex-col gap-gutter-sm rounded border border-outline-variant bg-surface-container-low p-gutter-md">
+          <span className="font-label text-label-sm uppercase text-on-surface-variant">{tx.title}</span>
+          <div className="relative aspect-[4/3] w-full overflow-hidden rounded bg-surface-container">
+            <div
+              aria-hidden
+              className="absolute inset-0 bg-cover bg-center"
+              style={{ backgroundImage: `url('${backdrop}')` }}
+            />
+            <div
+              aria-hidden
+              className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/30"
+            />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={thumbSrc}
+              alt=""
+              className="absolute inset-0 h-full w-full object-contain object-bottom"
+              style={imageAdjustStyle(draft)}
+            />
+          </div>
+
+          <p className="font-body text-body-sm text-on-surface-variant">{tx.hint}</p>
+
+          <div className="grid grid-cols-1 gap-gutter-sm sm:grid-cols-3">
+            <AdjustSlider
+              label={tx.zoom}
+              value={draft.scale}
+              min={0.3}
+              max={1.5}
+              step={0.01}
+              onChange={(v) => setDraft((d) => ({ ...d, scale: v }))}
+              fmt={(v) => `${Math.round(v * 100)}%`}
+            />
+            <AdjustSlider
+              label={tx.horizontal}
+              value={draft.x}
+              min={-50}
+              max={50}
+              step={1}
+              onChange={(v) => setDraft((d) => ({ ...d, x: v }))}
+              fmt={(v) => `${v}`}
+            />
+            <AdjustSlider
+              label={tx.vertical}
+              value={draft.y}
+              min={-50}
+              max={50}
+              step={1}
+              onChange={(v) => setDraft((d) => ({ ...d, y: v }))}
+              fmt={(v) => `${v}`}
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-gutter-sm">
+            <button
+              type="button"
+              onClick={() => onSaveAdjust(adjustKey, draft)}
+              disabled={adjustBusy || disabled}
+              className="inline-flex items-center gap-1 rounded border border-primary bg-primary px-gutter-md py-1.5 font-label text-label-sm text-on-primary disabled:opacity-50"
+            >
+              <Icon name="Check" className="h-3.5 w-3.5" />
+              {tx.save}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDraft(DEFAULT_IMAGE_ADJUST);
+                onResetAdjust(adjustKey);
+              }}
+              disabled={adjustBusy || disabled}
+              className="inline-flex items-center gap-1 rounded border border-outline-variant px-gutter-md py-1.5 font-label text-label-sm text-on-surface-variant hover:border-warning disabled:opacity-50"
+            >
+              <Icon name="RotateCw" className="h-3.5 w-3.5" />
+              {tx.reset}
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditing(false)}
+              className="inline-flex items-center gap-1 rounded border border-outline-variant px-gutter-md py-1.5 font-label text-label-sm text-on-surface-variant"
+            >
+              {tx.close}
+            </button>
+          </div>
+        </div>
+      )}
     </li>
+  );
+}
+
+/** One labelled range control used by the image-framing editor. Module-level so
+ *  dragging never remounts the input. */
+function AdjustSlider({
+  label,
+  value,
+  min,
+  max,
+  step,
+  onChange,
+  fmt,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  onChange: (v: number) => void;
+  fmt: (v: number) => string;
+}) {
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="flex items-center justify-between font-label text-label-sm text-on-surface-variant">
+        <span>{label}</span>
+        <span className="font-mono text-on-surface">{fmt(value)}</span>
+      </span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="w-full accent-primary"
+      />
+    </label>
   );
 }

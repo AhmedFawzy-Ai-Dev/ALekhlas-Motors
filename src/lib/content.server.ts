@@ -19,9 +19,11 @@ import {
   type ContentOverrides,
   type SiteSettings,
   type HomeSection,
+  type ImageAdjust,
   CONTENT_VERSION,
   EMPTY_OVERRIDES,
   DEFAULT_SETTINGS,
+  clampImageAdjust,
   mergeMotorcycles,
   mergeBranches,
   mergeCategories,
@@ -128,6 +130,10 @@ export async function getSettings(): Promise<SiteSettings> {
 export async function getHomeSections(): Promise<HomeSection[]> {
   const ov = await readOverrides();
   return mergeHomeSections(ov.home);
+}
+export async function getImageAdjustments(): Promise<Record<string, ImageAdjust>> {
+  const ov = await readOverrides();
+  return ov.imageAdjust ?? {};
 }
 export async function getEffectiveDictionary(locale: Locale): Promise<Dictionary> {
   const ov = await readOverrides();
@@ -260,6 +266,22 @@ export const setSettings = (patch: Partial<SiteSettings>) =>
 export const setHomeSections = (sections: HomeSection[]) =>
   mutate((ov) => {
     ov.home = mergeHomeSections(sections);
+  });
+
+/* ----------------------------------------------------------------------- */
+/* Writers — per-image stage framing                                       */
+/* ----------------------------------------------------------------------- */
+
+/** Store the framing (zoom + nudge) for one product image. */
+export const setImageAdjust = (key: string, adjust: Partial<ImageAdjust>) =>
+  mutate((ov) => {
+    ov.imageAdjust = { ...ov.imageAdjust, [key]: clampImageAdjust(adjust) };
+  });
+
+/** Drop a stored framing (revert the image to the default look). */
+export const clearImageAdjust = (key: string) =>
+  mutate((ov) => {
+    if (ov.imageAdjust) delete ov.imageAdjust[key];
   });
 
 /* ----------------------------------------------------------------------- */

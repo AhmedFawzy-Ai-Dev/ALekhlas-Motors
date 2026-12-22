@@ -4,7 +4,15 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import { cn } from "@/lib/cn";
 import { resolveProductImage } from "@/lib/assets";
-import { pickFromIndex, type UploadsIndex, UPLOADS_INDEX_URL } from "@/lib/uploads";
+import {
+  pickEntryFromIndex,
+  imageAdjustStyle,
+  type UploadsIndex,
+  type ImageAdjustIndex,
+  UPLOADS_INDEX_URL,
+  IMAGE_ADJUST_INDEX_URL,
+} from "@/lib/uploads";
+import { clampImageAdjust, DEFAULT_IMAGE_ADJUST, type ImageAdjust } from "@/lib/content";
 import { StudioPlaceholder } from "@/components/cinematic/StudioPlaceholder";
 
 /**
@@ -32,6 +40,22 @@ function loadUploadsIndex(): Promise<UploadsIndex> {
 /** Let the admin dashboard force a refresh after an upload. */
 export function invalidateUploadsIndex() {
   indexPromise = null;
+}
+
+// Shared fetch of the per-image stage framing (zoom + nudge set in the admin).
+let adjustPromise: Promise<ImageAdjustIndex> | null = null;
+function loadAdjustIndex(): Promise<ImageAdjustIndex> {
+  if (!adjustPromise) {
+    adjustPromise = fetch(IMAGE_ADJUST_INDEX_URL, { cache: "no-store" })
+      .then((r) => (r.ok ? (r.json() as Promise<ImageAdjustIndex>) : {}))
+      .catch(() => ({}));
+  }
+  return adjustPromise;
+}
+
+/** Let the admin dashboard force a refresh after changing an image's framing. */
+export function invalidateAdjustIndex() {
+  adjustPromise = null;
 }
 
 export function ProductImage({
@@ -65,16 +89,21 @@ export function ProductImage({
   const [src, setSrc] = useState<string | null>(initial);
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(Boolean(initial));
+  const [adjust, setAdjust] = useState<ImageAdjust | null>(null);
 
   useEffect(() => {
     let active = true;
-    loadUploadsIndex().then((index) => {
+    Promise.all([loadUploadsIndex(), loadAdjustIndex()]).then(([index, adjustIndex]) => {
       if (!active) return;
-      const hit = pickFromIndex(index, brandId, modelSlug, colorId, angleId);
-      if (hit && hit !== src) {
-        setSrc(hit);
+      const hit = pickEntryFromIndex(index, brandId, modelSlug, colorId, angleId);
+      if (hit && hit.path !== src) {
+        setSrc(hit.path);
         setFailed(false);
         setLoaded(false);
+      }
+      if (hit) {
+        const raw = adjustIndex[hit.key];
+        setAdjust(raw ? clampImageAdjust(raw) : null);
       }
     });
     return () => {
@@ -105,13 +134,13 @@ export function ProductImage({
           onError={() => setFailed(true)}
           className={cn(
             "bike-card-img transition-opacity duration-500",
-            // Grounded cut-outs: contain + anchor to the floor, and leave breathing room around
-            // the bike (scale down from its base) so it isn't zoomed in tight — the showroom
-            // reads around it.
-            grounded ? "scale-[0.72] object-contain object-bottom origin-bottom" : "object-cover",
+            // Grounded cut-outs: contain + anchor to the floor; the zoom/nudge comes from the
+            // admin-set framing (default 0.72, centred) so the showroom reads around the bike.
+            grounded ? "object-contain object-bottom" : "object-cover",
             loaded ? "opacity-100" : "opacity-0",
             imageClassName,
           )}
+          style={grounded ? imageAdjustStyle(adjust ?? DEFAULT_IMAGE_ADJUST) : undefined}
         />
       ) : (
         <StudioPlaceholder label={placeholderLabel} compact={compact} className="bike-card-img" />
