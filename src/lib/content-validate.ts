@@ -17,6 +17,7 @@ import type {
   SpecGroup,
   StoryChapter,
 } from "@/types";
+import type { SiteSettings } from "./content";
 
 export const STOCK_STATUSES: readonly StockStatus[] = ["in-stock", "limited", "new-arrival", "sold-out"];
 
@@ -281,4 +282,29 @@ export function buildBrand(raw: Record<string, unknown>, existingIds: string[]):
   if (name.length < 2) errors.push("name");
   if (errors.length) return { ok: false, errors };
   return { ok: true, value: { id, name, partner: Boolean(raw.partner) } };
+}
+
+/* ----------------------------------------------------------------------- */
+/* Site settings (contact + social)                                        */
+/* ----------------------------------------------------------------------- */
+
+const socialUrl = (v: unknown): string => {
+  const t = str(v, 200);
+  if (!t) return "";
+  return /^https?:\/\//i.test(t) ? t : `https://${t}`;
+};
+
+export function sanitizeSettings(raw: Record<string, unknown>): Partial<SiteSettings> {
+  const out: Partial<SiteSettings> = {};
+  if ("whatsapp" in raw) out.whatsapp = str(raw.whatsapp, 20).replace(/[^0-9]/g, "");
+  if (raw.social && typeof raw.social === "object") {
+    const s = raw.social as Record<string, unknown>;
+    out.social = {
+      facebook: socialUrl(s.facebook),
+      instagram: socialUrl(s.instagram),
+      tiktok: socialUrl(s.tiktok),
+      youtube: socialUrl(s.youtube),
+    };
+  }
+  return out;
 }

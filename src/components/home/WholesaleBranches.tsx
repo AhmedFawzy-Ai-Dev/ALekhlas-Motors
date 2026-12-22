@@ -1,3 +1,5 @@
+"use client";
+
 import Image from "next/image";
 import type { Locale } from "@/types";
 import type { Dictionary } from "@/i18n/getDictionary";
@@ -5,8 +7,10 @@ import { Reveal } from "@/components/motion/Reveal";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { cinematicBackgrounds } from "@/lib/assets";
+import { useWhatsApp } from "@/components/providers/SiteSettingsProvider";
 
 export function WholesaleBranches({ locale, dict }: { locale: Locale; dict: Dictionary }) {
+  const whatsapp = useWhatsApp();
   return (
     <section id="branches" className="bg-surface py-section-lg">
       <div className="mx-auto grid max-w-7xl grid-cols-1 items-stretch gap-gutter-xl px-page-margin-mobile sm:px-page-margin-desktop lg:grid-cols-12">
@@ -46,7 +50,7 @@ export function WholesaleBranches({ locale, dict }: { locale: Locale; dict: Dict
                 <Button href={`/${locale}#branches`} variant="primary" size="sm">
                   {dict.wholesale.viewBranches}
                 </Button>
-                <Button href="https://wa.me/201000000001" target="_blank" rel="noopener noreferrer" variant="outline" size="sm">
+                <Button href={`https://wa.me/${whatsapp}`} target="_blank" rel="noopener noreferrer" variant="outline" size="sm">
                   <Icon name="MessageCircle" className="h-4 w-4 text-success" />
                   {dict.common.whatsapp}
                 </Button>

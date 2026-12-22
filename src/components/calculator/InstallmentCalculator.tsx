@@ -12,6 +12,7 @@ import { formatEGP, formatNumber } from "@/lib/format";
 import { interpolate } from "@/i18n/getDictionary";
 import { Icon } from "@/components/ui/Icon";
 import { Button } from "@/components/ui/Button";
+import { useWhatsApp } from "@/components/providers/SiteSettingsProvider";
 import { InquiryModal } from "@/components/product/InquiryModal";
 
 export function InstallmentCalculator({
@@ -32,6 +33,7 @@ export function InstallmentCalculator({
   const [downPct, setDownPct] = useState(financeConfig.downPayment.default);
   const [term, setTerm] = useState(financeConfig.defaultTerm);
   const [inquiryOpen, setInquiryOpen] = useState(false);
+  const whatsapp = useWhatsApp();
 
   const model = motorcycles.find((m) => m.slug === slug) ?? motorcycles[0]!;
   const result = useMemo(
@@ -147,7 +149,7 @@ export function InstallmentCalculator({
               {dict.calculator.requestQuote}
             </Button>
             <Button
-              href={`https://wa.me/201000000001?text=${encodeURIComponent(`${model.name} — ${formatNumber(result.monthly, "en")} EGP/mo x ${term}`)}`}
+              href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(`${model.name} — ${formatNumber(result.monthly, "en")} EGP/mo x ${term}`)}`}
               target="_blank"
               rel="noopener noreferrer"
               variant="outline-dark"

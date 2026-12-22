@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Branch, Category, ColorOption, Locale, Motorcycle, SpecGroup, StockStatus, StoryChapter } from "@/types";
-import type { ContentOverrides } from "@/lib/content";
+import type { ContentOverrides, SiteSettings } from "@/lib/content";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { cn } from "@/lib/cn";
 
@@ -18,6 +18,7 @@ interface ContentData {
   branches: Branch[];
   categories: Category[];
   brands: BrandRef[];
+  settings: SiteSettings;
   overrides: ContentOverrides;
   strings: { en: Record<string, string>; ar: Record<string, string>; overrides: Partial<Record<Locale, Record<string, string>>> };
 }
@@ -32,7 +33,8 @@ const STATUS_LABEL: Record<StockStatus, { en: string; ar: string }> = {
 
 const DICT = {
   en: {
-    sub: { pricing: "Pricing & stock", models: "Models", brands: "Brands", branches: "Branches", categories: "Categories", text: "Site text" },
+    sub: { pricing: "Pricing & stock", models: "Models", brands: "Brands", branches: "Branches", categories: "Categories", settings: "Settings", text: "Site text" },
+    set: { title: "Contact & social", whatsapp: "WhatsApp number", whatsappHint: "International digits only, e.g. 201001234567. Drives every WhatsApp button.", social: "Social links", facebook: "Facebook URL", instagram: "Instagram URL", tiktok: "TikTok URL", youtube: "YouTube URL", socialHint: "Leave blank to hide an icon." },
     hint: "Edits here change the live website immediately. No code or rebuild needed.",
     locked: "Enter your admin token above to manage content.",
     save: "Save", saved: "Saved", delete: "Delete", add: "Add", cancel: "Cancel", create: "Create", edit: "Edit",
@@ -47,7 +49,8 @@ const DICT = {
     overridden: "overrides", clearAll: "Showing overridden only", onlyOverrides: "Only edited",
   },
   ar: {
-    sub: { pricing: "الأسعار والمخزون", models: "الموديلات", brands: "الماركات", branches: "الفروع", categories: "الفئات", text: "نصوص الموقع" },
+    sub: { pricing: "الأسعار والمخزون", models: "الموديلات", brands: "الماركات", branches: "الفروع", categories: "الفئات", settings: "الإعدادات", text: "نصوص الموقع" },
+    set: { title: "التواصل والسوشيال", whatsapp: "رقم الواتساب", whatsappHint: "أرقام دولية بس، مثال 201001234567. ده اللي بيتحكم في كل أزرار الواتساب.", social: "روابط السوشيال", facebook: "رابط فيسبوك", instagram: "رابط إنستجرام", tiktok: "رابط تيك توك", youtube: "رابط يوتيوب", socialHint: "سيبه فاضي عشان تخفي الأيقونة." },
     hint: "التعديلات هنا بتغيّر الموقع الحيّ فورًا. من غير كود ولا إعادة بناء.",
     locked: "اكتب توكن الأدمن فوق عشان تدير المحتوى.",
     save: "حفظ", saved: "تم الحفظ", delete: "حذف", add: "إضافة", cancel: "إلغاء", create: "إنشاء", edit: "تعديل",
@@ -63,7 +66,7 @@ const DICT = {
   },
 } as const;
 
-type SubTab = "pricing" | "models" | "brands" | "branches" | "categories" | "text";
+type SubTab = "pricing" | "models" | "brands" | "branches" | "categories" | "settings" | "text";
 
 export function ContentManager({
   token,
@@ -137,6 +140,7 @@ export function ContentManager({
     { id: "brands", label: t.sub.brands, icon: "Store" },
     { id: "branches", label: t.sub.branches, icon: "MapPin" },
     { id: "categories", label: t.sub.categories, icon: "Layers" },
+    { id: "settings", label: t.sub.settings, icon: "Cog" },
     { id: "text", label: t.sub.text, icon: "Info" },
   ];
 
@@ -173,6 +177,8 @@ export function ContentManager({
         <BranchesEditor data={data} t={t} L={L} locale={locale} post={post} />
       ) : sub === "categories" ? (
         <CategoriesEditor data={data} t={t} L={L} locale={locale} post={post} />
+      ) : sub === "settings" ? (
+        <SettingsEditor data={data} t={t} post={post} />
       ) : (
         <StringsEditor data={data} t={t} locale={locale} post={post} />
       )}
@@ -963,6 +969,65 @@ function BrandForm({
         {onDelete && <GhostBtn onClick={onDelete} label={t.delete} icon="Trash" danger />}
       </div>
     </Card>
+  );
+}
+
+/* ----------------------------------------------------------------------- */
+/* Site settings (contact + social)                                        */
+/* ----------------------------------------------------------------------- */
+
+function SettingsEditor({ data, t, post }: { data: ContentData; t: TT; post: Post }) {
+  const s = data.settings;
+  const [whatsapp, setWhatsapp] = useState(s.whatsapp ?? "");
+  const [facebook, setFacebook] = useState(s.social.facebook ?? "");
+  const [instagram, setInstagram] = useState(s.social.instagram ?? "");
+  const [tiktok, setTiktok] = useState(s.social.tiktok ?? "");
+  const [youtube, setYoutube] = useState(s.social.youtube ?? "");
+  const [busy, setBusy] = useState(false);
+
+  const save = async () => {
+    setBusy(true);
+    await post({
+      action: "setSettings",
+      settings: { whatsapp, social: { facebook, instagram, tiktok, youtube } },
+    });
+    setBusy(false);
+  };
+
+  return (
+    <div className="flex max-w-xl flex-col gap-gutter-md">
+      <Card>
+        <h3 className="font-title text-title-sm text-on-surface">{t.set.title}</h3>
+        <Field label={t.set.whatsapp}>
+          <input
+            className={inputCls}
+            dir="ltr"
+            inputMode="numeric"
+            value={whatsapp}
+            onChange={(e) => setWhatsapp(e.target.value)}
+            placeholder="201001234567"
+          />
+          <span className="font-body text-body-sm text-on-surface-variant">{t.set.whatsappHint}</span>
+        </Field>
+        <h4 className="mt-2 font-label text-label-md text-on-surface-variant">{t.set.social}</h4>
+        <Field label={t.set.facebook}>
+          <input className={inputCls} dir="ltr" value={facebook} onChange={(e) => setFacebook(e.target.value)} placeholder="https://facebook.com/…" />
+        </Field>
+        <Field label={t.set.instagram}>
+          <input className={inputCls} dir="ltr" value={instagram} onChange={(e) => setInstagram(e.target.value)} placeholder="https://instagram.com/…" />
+        </Field>
+        <Field label={t.set.tiktok}>
+          <input className={inputCls} dir="ltr" value={tiktok} onChange={(e) => setTiktok(e.target.value)} placeholder="https://tiktok.com/@…" />
+        </Field>
+        <Field label={t.set.youtube}>
+          <input className={inputCls} dir="ltr" value={youtube} onChange={(e) => setYoutube(e.target.value)} placeholder="https://youtube.com/@…" />
+        </Field>
+        <span className="font-body text-body-sm text-on-surface-variant">{t.set.socialHint}</span>
+        <div>
+          <SaveBtn onClick={() => void save()} disabled={busy} label={t.save} />
+        </div>
+      </Card>
+    </div>
   );
 }
 

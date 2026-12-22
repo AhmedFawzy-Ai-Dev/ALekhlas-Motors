@@ -5,6 +5,7 @@ import type { Branch, Locale, Motorcycle } from "@/types";
 import type { Dictionary } from "@/i18n/getDictionary";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
+import { useWhatsApp } from "@/components/providers/SiteSettingsProvider";
 import { InquiryModal } from "./InquiryModal";
 
 export function DetailActions({
@@ -24,6 +25,7 @@ export function DetailActions({
 }) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"cash" | "installment">("installment");
+  const whatsapp = useWhatsApp();
 
   return (
     <div className="flex flex-col gap-gutter-sm pt-2">
@@ -51,7 +53,7 @@ export function DetailActions({
           {dict.details.requestQuote}
         </Button>
         <Button
-          href={`https://wa.me/201000000001?text=${encodeURIComponent(modelName)}`}
+          href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(modelName)}`}
           target="_blank"
           rel="noopener noreferrer"
           variant="success"

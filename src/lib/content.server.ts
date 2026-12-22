@@ -17,12 +17,15 @@ import { brands as baseBrands } from "@/data/brands";
 import { getDictionary, type Dictionary } from "@/i18n/getDictionary";
 import {
   type ContentOverrides,
+  type SiteSettings,
   CONTENT_VERSION,
   EMPTY_OVERRIDES,
+  DEFAULT_SETTINGS,
   mergeMotorcycles,
   mergeBranches,
   mergeCategories,
   mergeBrands,
+  mergeSettings,
   applyStringOverrides,
 } from "./content";
 
@@ -114,6 +117,10 @@ export async function getCategories(): Promise<Category[]> {
 export async function getBrands(): Promise<Brand[]> {
   const ov = await readOverrides();
   return mergeBrands(baseBrands, ov.brands);
+}
+export async function getSettings(): Promise<SiteSettings> {
+  const ov = await readOverrides();
+  return mergeSettings(ov.settings);
 }
 export async function getEffectiveDictionary(locale: Locale): Promise<Dictionary> {
   const ov = await readOverrides();
@@ -226,6 +233,20 @@ export const deleteBrand = (id: string) =>
     if (wasCreated) b.created = (b.created ?? []).filter((c) => c.id !== id);
     else b.hidden = Array.from(new Set([...(b.hidden ?? []), id]));
     if (b.patch) delete b.patch[id];
+  });
+
+/* ----------------------------------------------------------------------- */
+/* Writers — site settings                                                 */
+/* ----------------------------------------------------------------------- */
+
+export const setSettings = (patch: Partial<SiteSettings>) =>
+  mutate((ov) => {
+    const cur = ov.settings ?? {};
+    ov.settings = {
+      ...cur,
+      ...patch,
+      social: { ...DEFAULT_SETTINGS.social, ...(cur.social ?? {}), ...(patch.social ?? {}) },
+    };
   });
 
 /* ----------------------------------------------------------------------- */

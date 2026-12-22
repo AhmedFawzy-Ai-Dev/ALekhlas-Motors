@@ -9,6 +9,8 @@ import {
   getBranches,
   getCategories,
   getBrands,
+  getSettings,
+  setSettings,
   patchMotorcycle,
   createMotorcycle,
   deleteMotorcycle,
@@ -33,6 +35,7 @@ import {
   buildCategory,
   sanitizeBrandPatch,
   buildBrand,
+  sanitizeSettings,
   type Refs,
 } from "@/lib/content-validate";
 
@@ -56,12 +59,13 @@ async function refs(): Promise<Refs> {
 /** GET — token-gated: everything the admin content editor needs. */
 export async function GET(req: NextRequest) {
   if (!assertAdmin(req.headers.get("x-admin-token"))) return unauthorized();
-  const [overrides, motorcycles, branchList, categories, brandList] = await Promise.all([
+  const [overrides, motorcycles, branchList, categories, brandList, settings] = await Promise.all([
     readOverrides(),
     getMotorcycles(),
     getBranches(),
     getCategories(),
     getBrands(),
+    getSettings(),
   ]);
   return NextResponse.json(
     {
@@ -70,6 +74,7 @@ export async function GET(req: NextRequest) {
       motorcycles,
       branches: branchList,
       categories,
+      settings,
       brands: brandList.map((b) => ({ id: b.id, name: b.name, partner: b.partner ?? false })),
       strings: {
         en: flattenStrings(getDictionary("en")),
@@ -170,6 +175,12 @@ export async function POST(req: NextRequest) {
           return bad("brand_in_use");
         }
         await deleteBrand(id);
+        return ok();
+      }
+
+      /* site settings */
+      case "setSettings": {
+        await setSettings(sanitizeSettings((body.settings ?? {}) as Record<string, unknown>));
         return ok();
       }
 

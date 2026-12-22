@@ -16,6 +16,31 @@ import type { Motorcycle, Branch, Category, Brand, Locale } from "@/types";
 
 export const CONTENT_VERSION = 1 as const;
 
+/** Structured, admin-editable site settings (contact channels + social links). */
+export interface SiteSettings {
+  /** WhatsApp number in international digits (no +), drives every wa.me link. */
+  whatsapp: string;
+  social: {
+    facebook: string;
+    instagram: string;
+    tiktok: string;
+    youtube: string;
+  };
+}
+
+export const DEFAULT_SETTINGS: SiteSettings = {
+  whatsapp: "201000000001",
+  social: { facebook: "", instagram: "", tiktok: "", youtube: "" },
+};
+
+/** Deep-merge stored settings over the defaults (nested `social` included). */
+export function mergeSettings(ov?: Partial<SiteSettings>): SiteSettings {
+  return {
+    whatsapp: ov?.whatsapp?.trim() || DEFAULT_SETTINGS.whatsapp,
+    social: { ...DEFAULT_SETTINGS.social, ...(ov?.social ?? {}) },
+  };
+}
+
 /** Overrides for one entity kind, keyed by the entity's id/slug. */
 export interface EntityOverride<T> {
   /** Field patches applied over the base (and over matching created) entity. */
@@ -34,6 +59,8 @@ export interface ContentOverrides {
   brands?: EntityOverride<Brand>;
   /** Dot-path dictionary leaf overrides per locale, e.g. "nav.motorcycles". */
   strings?: Partial<Record<Locale, Record<string, string>>>;
+  /** Structured site settings (contact + social). */
+  settings?: Partial<SiteSettings>;
 }
 
 export const EMPTY_OVERRIDES: ContentOverrides = { version: CONTENT_VERSION };
