@@ -21,7 +21,7 @@ export function SmoothScroll({ children }: { children: React.ReactNode }) {
   if (!enabled) return <>{children}</>;
 
   return (
-    <ReactLenis root options={{ lerp: 0.1, duration: 1.1, smoothWheel: true }}>
+    <ReactLenis root options={{ lerp: 0.1, smoothWheel: true }}>
       {children}
     </ReactLenis>
   );

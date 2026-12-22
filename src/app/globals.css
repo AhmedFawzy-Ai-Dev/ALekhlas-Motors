@@ -7,8 +7,14 @@
     color-scheme: light;
   }
 
-  html {
+  /* Native smooth-scroll only when Lenis is NOT driving the page. Lenis adds the
+     `.lenis` class to <html>; if `scroll-behavior: smooth` stays active the browser
+     fights Lenis's per-frame scrolling, so the page lurches and stops mid-scroll. */
+  html:not(.lenis) {
     scroll-behavior: smooth;
+  }
+
+  html {
     -webkit-text-size-adjust: 100%;
   }
 
