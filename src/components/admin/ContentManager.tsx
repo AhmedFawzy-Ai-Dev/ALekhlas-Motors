@@ -33,7 +33,8 @@ const STATUS_LABEL: Record<StockStatus, { en: string; ar: string }> = {
 
 const DICT = {
   en: {
-    sub: { pricing: "Pricing & stock", models: "Models", brands: "Brands", branches: "Branches", categories: "Categories", settings: "Settings", text: "Site text" },
+    sub: { pricing: "Pricing & stock", models: "Models", featured: "Featured", brands: "Brands", branches: "Branches", categories: "Categories", settings: "Settings", text: "Site text" },
+    feat: { title: "Featured on the homepage", hint: "Choose which models appear in the homepage Featured section, and drag the order with the arrows.", none: "No featured models yet — add one from below.", others: "Other models", add: "Feature", remove: "Unfeature", up: "Move up", down: "Move down" },
     set: { title: "Contact & social", whatsapp: "WhatsApp number", whatsappHint: "International digits only, e.g. 201001234567. Drives every WhatsApp button.", social: "Social links", facebook: "Facebook URL", instagram: "Instagram URL", tiktok: "TikTok URL", youtube: "YouTube URL", socialHint: "Leave blank to hide an icon." },
     hint: "Edits here change the live website immediately. No code or rebuild needed.",
     locked: "Enter your admin token above to manage content.",
@@ -49,7 +50,8 @@ const DICT = {
     overridden: "overrides", clearAll: "Showing overridden only", onlyOverrides: "Only edited",
   },
   ar: {
-    sub: { pricing: "الأسعار والمخزون", models: "الموديلات", brands: "الماركات", branches: "الفروع", categories: "الفئات", settings: "الإعدادات", text: "نصوص الموقع" },
+    sub: { pricing: "الأسعار والمخزون", models: "الموديلات", featured: "المميّزة", brands: "الماركات", branches: "الفروع", categories: "الفئات", settings: "الإعدادات", text: "نصوص الموقع" },
+    feat: { title: "المميّزة في الصفحة الرئيسية", hint: "اختار الموديلات اللي تظهر في قسم المميّزة في الهوم، ورتّبها بالأسهم.", none: "مفيش موديلات مميّزة لسه — ضيف من تحت.", others: "باقي الموديلات", add: "تمييز", remove: "إلغاء التمييز", up: "تحريك لفوق", down: "تحريك لتحت" },
     set: { title: "التواصل والسوشيال", whatsapp: "رقم الواتساب", whatsappHint: "أرقام دولية بس، مثال 201001234567. ده اللي بيتحكم في كل أزرار الواتساب.", social: "روابط السوشيال", facebook: "رابط فيسبوك", instagram: "رابط إنستجرام", tiktok: "رابط تيك توك", youtube: "رابط يوتيوب", socialHint: "سيبه فاضي عشان تخفي الأيقونة." },
     hint: "التعديلات هنا بتغيّر الموقع الحيّ فورًا. من غير كود ولا إعادة بناء.",
     locked: "اكتب توكن الأدمن فوق عشان تدير المحتوى.",
@@ -66,7 +68,7 @@ const DICT = {
   },
 } as const;
 
-type SubTab = "pricing" | "models" | "brands" | "branches" | "categories" | "settings" | "text";
+type SubTab = "pricing" | "models" | "featured" | "brands" | "branches" | "categories" | "settings" | "text";
 
 export function ContentManager({
   token,
@@ -137,6 +139,7 @@ export function ContentManager({
   const tabs: { id: SubTab; label: string; icon: IconName }[] = [
     { id: "pricing", label: t.sub.pricing, icon: "CreditCard" },
     { id: "models", label: t.sub.models, icon: "Bike" },
+    { id: "featured", label: t.sub.featured, icon: "Star" },
     { id: "brands", label: t.sub.brands, icon: "Store" },
     { id: "branches", label: t.sub.branches, icon: "MapPin" },
     { id: "categories", label: t.sub.categories, icon: "Layers" },
@@ -177,6 +180,8 @@ export function ContentManager({
         <BranchesEditor data={data} t={t} L={L} locale={locale} post={post} />
       ) : sub === "categories" ? (
         <CategoriesEditor data={data} t={t} L={L} locale={locale} post={post} />
+      ) : sub === "featured" ? (
+        <FeaturedEditor data={data} t={t} locale={locale} post={post} />
       ) : sub === "settings" ? (
         <SettingsEditor data={data} t={t} post={post} />
       ) : (
@@ -247,18 +252,35 @@ function SaveBtn({ onClick, disabled, label }: { onClick: () => void; disabled?:
   );
 }
 
-function GhostBtn({ onClick, label, icon = "X", danger }: { onClick: () => void; label: string; icon?: IconName; danger?: boolean }) {
+function GhostBtn({ onClick, label, icon = "X", danger, disabled }: { onClick: () => void; label: string; icon?: IconName; danger?: boolean; disabled?: boolean }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       className={cn(
-        "inline-flex items-center gap-1 rounded border border-outline-variant px-3 py-1.5 font-label text-label-md text-on-surface-variant hover:border-primary",
+        "inline-flex items-center gap-1 rounded border border-outline-variant px-3 py-1.5 font-label text-label-md text-on-surface-variant hover:border-primary disabled:cursor-not-allowed disabled:opacity-40",
         danger && "hover:border-error hover:text-error",
       )}
     >
       <Icon name={icon} className="h-3.5 w-3.5" />
       {label}
+    </button>
+  );
+}
+
+/** Small square icon-only button used for featured reordering (up / down). */
+function ArrowBtn({ onClick, label, disabled, flip }: { onClick: () => void; label: string; disabled?: boolean; flip?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+      className="inline-flex h-8 w-8 items-center justify-center rounded border border-outline-variant text-on-surface-variant hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-30"
+    >
+      <Icon name="ChevronDown" className={cn("h-4 w-4", flip && "rotate-180")} />
     </button>
   );
 }
@@ -969,6 +991,85 @@ function BrandForm({
         {onDelete && <GhostBtn onClick={onDelete} label={t.delete} icon="Trash" danger />}
       </div>
     </Card>
+  );
+}
+
+/* ----------------------------------------------------------------------- */
+/* Featured curation                                                       */
+/* ----------------------------------------------------------------------- */
+
+function FeaturedEditor({ data, t, locale, post }: { data: ContentData; t: TT; locale: Locale; post: Post }) {
+  const [busy, setBusy] = useState(false);
+  const featured = data.motorcycles.filter((m) => m.featured).sort((a, b) => b.popularity - a.popularity);
+  const others = data.motorcycles.filter((m) => !m.featured);
+
+  const run = async (fn: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    await fn();
+    setBusy(false);
+  };
+
+  const feature = (slug: string, on: boolean) =>
+    run(async () => {
+      await post({ action: "patchMotorcycle", slug, fields: { featured: on } });
+    });
+
+  const move = (i: number, dir: -1 | 1) =>
+    run(async () => {
+      const j = i + dir;
+      if (j < 0 || j >= featured.length) return;
+      const a = featured[i]!;
+      const b = featured[j]!;
+      // Swap popularity so the display order flips; bump on ties so it always moves.
+      const newA = b.popularity === a.popularity ? a.popularity + (dir < 0 ? 1 : -1) : b.popularity;
+      await post({ action: "patchMotorcycle", slug: a.slug, fields: { popularity: newA } });
+      await post({ action: "patchMotorcycle", slug: b.slug, fields: { popularity: a.popularity } });
+    });
+
+  return (
+    <div className="flex flex-col gap-gutter-lg">
+      <div className="flex flex-col gap-1">
+        <h3 className="font-title text-title-sm text-on-surface">{t.feat.title}</h3>
+        <p className="font-body text-body-sm text-on-surface-variant">{t.feat.hint}</p>
+      </div>
+
+      {/* Featured, in display order */}
+      <div className="flex flex-col gap-gutter-sm">
+        {featured.length === 0 ? (
+          <Locked text={t.feat.none} />
+        ) : (
+          featured.map((m, i) => (
+            <div key={m.slug} className="flex items-center justify-between gap-gutter-sm rounded-md border border-outline-variant bg-surface p-gutter-sm">
+              <div className="flex items-center gap-gutter-sm">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 font-label text-label-sm text-primary">{i + 1}</span>
+                <span className="font-title text-body-md text-on-surface">{m.name}</span>
+              </div>
+              <div className="flex items-center gap-gutter-xs">
+                <ArrowBtn label={t.feat.up} disabled={busy || i === 0} onClick={() => void move(i, -1)} flip />
+                <ArrowBtn label={t.feat.down} disabled={busy || i === featured.length - 1} onClick={() => void move(i, 1)} />
+                <GhostBtn onClick={() => void feature(m.slug, false)} label={t.feat.remove} icon="X" danger />
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Other models */}
+      {others.length > 0 && (
+        <div className="flex flex-col gap-gutter-sm border-t border-outline-variant pt-gutter-md">
+          <h4 className="font-label text-label-md text-on-surface-variant">{t.feat.others}</h4>
+          <div className="grid grid-cols-1 gap-gutter-xs sm:grid-cols-2">
+            {others.map((m) => (
+              <div key={m.slug} className="flex items-center justify-between gap-gutter-sm rounded border border-outline-variant bg-surface p-gutter-sm">
+                <span className="font-body text-body-sm text-on-surface">{m.name}</span>
+                <GhostBtn onClick={() => void feature(m.slug, true)} label={t.feat.add} icon="Star" disabled={busy} />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 

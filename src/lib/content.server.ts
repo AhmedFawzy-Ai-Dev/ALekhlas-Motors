@@ -96,7 +96,8 @@ export async function getMotorcycle(slug: string): Promise<Motorcycle | undefine
   return (await getMotorcycles()).find((m) => m.slug === slug);
 }
 export async function getFeaturedMotorcycles(): Promise<Motorcycle[]> {
-  return (await getMotorcycles()).filter((m) => m.featured);
+  // Higher popularity first — this is the admin-controlled display order.
+  return (await getMotorcycles()).filter((m) => m.featured).sort((a, b) => b.popularity - a.popularity);
 }
 export async function getRelatedMotorcycles(slug: string, limit = 3): Promise<Motorcycle[]> {
   const all = await getMotorcycles();
