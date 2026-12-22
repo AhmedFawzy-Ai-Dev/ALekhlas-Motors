@@ -179,6 +179,8 @@ export interface LeadStats {
   noBranch: number;
   /** 30 buckets, oldest → newest, ending today (local). */
   series30: LeadDaily[];
+  /** Lead count per weekday, index 0 = Sunday … 6 = Saturday. */
+  byWeekday: number[];
 }
 
 /** Local midnight for a Date, as ms. */
@@ -214,6 +216,7 @@ export function buildLeadStats(inquiries: Inquiry[], now: number): LeadStats {
 
   const byModel = new Map<string, number>();
   const byBranch = new Map<string, number>();
+  const byWeekday = new Array<number>(7).fill(0);
 
   // 30-day buckets keyed by day-index back from today (0 = today).
   const buckets = new Array<number>(30).fill(0);
@@ -230,6 +233,8 @@ export function buildLeadStats(inquiries: Inquiry[], now: number): LeadStats {
 
     const created = Date.parse(q.createdAt);
     if (!Number.isNaN(created)) {
+      const wd = new Date(created).getDay();
+      byWeekday[wd] = (byWeekday[wd] ?? 0) + 1;
       const ageDays = Math.floor((todayStart - startOfDay(created)) / DAY_MS);
       if (ageDays >= 0 && ageDays < 7) last7 += 1;
       else if (ageDays >= 7 && ageDays < 14) prev7 += 1;
@@ -263,5 +268,6 @@ export function buildLeadStats(inquiries: Inquiry[], now: number): LeadStats {
     byBranch: sortDesc(byBranch),
     noBranch,
     series30,
+    byWeekday,
   };
 }

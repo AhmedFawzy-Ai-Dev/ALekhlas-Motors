@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { cn } from "@/lib/cn";
 import { formatEGP, formatMonthly, formatNumber } from "@/lib/format";
@@ -41,12 +41,24 @@ export interface DashStrings {
   kpiBrands: string;
   kpiInStock: string;
   kpiAvgPrice: string;
+  rangeLabel: string;
+  range7: string;
+  range30: string;
+  range90: string;
+  rangeAll: string;
+  exportRange: string;
+  kpiAvgPerDay: string;
+  kpiTopModel: string;
+  kpiInstallmentShare: string;
+  kpiPeakDay: string;
+  chartWeekday: string;
   chartLeads30: string;
   chartByModel: string;
   chartByBranch: string;
   chartPayment: string;
   chartStock: string;
   chartCategory: string;
+  weekdays: readonly string[];
   cash: string;
   installment: string;
   noBranch: string;
@@ -85,8 +97,36 @@ export function DashboardOverview({
   locale,
   t,
 }: Props) {
-  const stats = useMemo(() => buildLeadStats(leads ?? [], Date.now()), [leads]);
+  // Date-range filter for the lead-driven stats (0 = all time).
+  const [range, setRange] = useState<number>(30);
+  const filtered = useMemo(() => {
+    const all = leads ?? [];
+    if (!range) return all;
+    const cutoff = Date.now() - range * 86_400_000;
+    return all.filter((q) => {
+      const ts = Date.parse(q.createdAt);
+      return Number.isNaN(ts) || ts >= cutoff;
+    });
+  }, [leads, range]);
+
+  const stats = useMemo(() => buildLeadStats(filtered, Date.now()), [filtered]);
   const haveLeads = tokenPresent && leads != null;
+
+  // Days spanned by the current range (for the avg-per-day KPI).
+  const spanDays = useMemo(() => {
+    if (range) return range;
+    let min = Date.now();
+    for (const q of filtered) {
+      const ts = Date.parse(q.createdAt);
+      if (!Number.isNaN(ts) && ts < min) min = ts;
+    }
+    return Math.max(1, Math.ceil((Date.now() - min) / 86_400_000));
+  }, [filtered, range]);
+
+  const avgPerDay = stats.total ? stats.total / spanDays : 0;
+  const topModel = stats.byModel[0];
+  const installmentShare = stats.total ? Math.round((stats.installment / stats.total) * 100) : 0;
+  const peakIdx = stats.total ? stats.byWeekday.indexOf(Math.max(...stats.byWeekday)) : -1;
 
   const stockLabel: Record<StockStatus, string> = {
     "in-stock": t.stockInStock,
@@ -97,11 +137,73 @@ export function DashboardOverview({
 
   const interestBySlug = new Map(stats.byModel.map((m) => [m.id, m.count]));
 
+  const ranges: { days: number; label: string }[] = [
+    { days: 7, label: t.range7 },
+    { days: 30, label: t.range30 },
+    { days: 90, label: t.range90 },
+    { days: 0, label: t.rangeAll },
+  ];
+
+  const exportCsv = () => {
+    const head = ["date", "name", "phone", "model", "branch", "type", "status", "message"];
+    const esc = (v: string) => `"${String(v).replace(/"/g, '""')}"`;
+    const rows = filtered.map((q) => [
+      new Date(q.createdAt).toISOString(),
+      q.name,
+      q.phone,
+      modelNames[q.model] ?? q.model,
+      q.branch ? (branchNames[q.branch] ?? q.branch) : "",
+      q.tab,
+      q.status,
+      q.message ?? "",
+    ]);
+    const csv = [head, ...rows].map((r) => r.map(esc).join(",")).join("\r\n");
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `alekhlas-leads-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="flex flex-col gap-gutter-lg">
-      <div className="flex flex-col gap-1">
-        <h2 className="font-title text-title-md text-on-surface">{t.title}</h2>
-        <p className="font-body text-body-sm text-on-surface-variant">{t.hint}</p>
+      <div className="flex flex-col gap-gutter-sm sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-1">
+          <h2 className="font-title text-title-md text-on-surface">{t.title}</h2>
+          <p className="font-body text-body-sm text-on-surface-variant">{t.hint}</p>
+        </div>
+        <div className="flex items-center gap-gutter-sm">
+          <div className="inline-flex items-center gap-0.5 rounded-md border border-outline-variant bg-surface-container p-0.5" role="group" aria-label={t.rangeLabel}>
+            {ranges.map((r) => (
+              <button
+                key={r.days}
+                type="button"
+                onClick={() => setRange(r.days)}
+                aria-pressed={range === r.days}
+                disabled={!haveLeads}
+                className={cn(
+                  "rounded px-2.5 py-1 font-label text-label-sm transition-colors disabled:opacity-40",
+                  range === r.days ? "bg-primary text-on-primary" : "text-on-surface-variant hover:bg-surface-container-low",
+                )}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={exportCsv}
+            disabled={!haveLeads || stats.total === 0}
+            className="inline-flex items-center gap-1 rounded border border-outline-variant px-2.5 py-1.5 font-label text-label-sm text-on-surface-variant hover:border-primary disabled:opacity-40"
+          >
+            <Icon name="Download" className="h-3.5 w-3.5" />
+            {t.exportRange}
+          </button>
+        </div>
       </div>
 
       {/* Demand KPIs (live leads) */}
@@ -146,6 +248,39 @@ export function DashboardOverview({
         <StatTile icon="Store" label={t.kpiBrands} value={formatNumber(catalog.totalBrands, locale)} accent={C_SECONDARY} />
         <StatTile icon="ShieldCheck" label={t.kpiInStock} value={formatNumber(catalog.inStockTotal, locale)} sub={`/ ${formatNumber(catalog.totalModels, locale)}`} accent={C_SUCCESS} />
         <StatTile icon="CreditCard" label={t.kpiAvgPrice} value={formatEGP(catalog.priceAvg, locale)} accent={C_PRIMARY} />
+      </div>
+
+      {/* Demand insights (derived from the selected range) */}
+      <div className="grid grid-cols-2 gap-gutter-sm lg:grid-cols-4">
+        <StatTile
+          icon="Clock"
+          label={t.kpiAvgPerDay}
+          value={haveLeads ? avgPerDay.toFixed(1) : "—"}
+          accent={C_ACCENT}
+          muted={!tokenPresent}
+        />
+        <StatTile
+          icon="Bike"
+          label={t.kpiTopModel}
+          value={haveLeads && topModel ? (modelNames[topModel.id] ?? topModel.id) : "—"}
+          sub={haveLeads && topModel ? formatNumber(topModel.count, locale) : undefined}
+          accent={C_PRIMARY}
+          muted={!tokenPresent}
+        />
+        <StatTile
+          icon="CreditCard"
+          label={t.kpiInstallmentShare}
+          value={haveLeads ? `${installmentShare}%` : "—"}
+          accent={C_SECONDARY}
+          muted={!tokenPresent}
+        />
+        <StatTile
+          icon="CalendarDays"
+          label={t.kpiPeakDay}
+          value={haveLeads && peakIdx >= 0 ? (t.weekdays[peakIdx] ?? "—") : "—"}
+          accent={C_WARNING}
+          muted={!tokenPresent}
+        />
       </div>
 
       {/* Leads over 30 days — full width */}
@@ -219,6 +354,15 @@ export function DashboardOverview({
           )}
         </Panel>
       </div>
+
+      {/* Leads by weekday */}
+      <Panel title={t.chartWeekday} icon="CalendarDays">
+        {haveLeads && stats.total > 0 ? (
+          <WeekdayBars counts={stats.byWeekday} labels={t.weekdays} locale={locale} />
+        ) : (
+          <Empty text={tokenPresent ? t.noData : t.locked} />
+        )}
+      </Panel>
 
       {/* Catalog by category */}
       <Panel title={t.chartCategory} icon="Layers">
@@ -389,6 +533,28 @@ function DayBars({ series, locale }: { series: { day: string; count: number }[];
         <span>{fmtDay(series[0]?.day ?? "")}</span>
         <span>{fmtDay(series[series.length - 1]?.day ?? "")}</span>
       </div>
+    </div>
+  );
+}
+
+/** Seven vertical bars, one per weekday (Sun→Sat); the busiest day is accented. */
+function WeekdayBars({ counts, labels, locale }: { counts: number[]; labels: readonly string[]; locale: Locale }) {
+  const max = Math.max(1, ...counts);
+  const peak = counts.indexOf(max);
+  return (
+    <div className="flex h-40 items-end gap-gutter-sm">
+      {counts.map((c, i) => (
+        <div key={i} className="flex flex-1 flex-col items-center gap-1">
+          <span className="font-label text-label-sm tabular-nums text-on-surface-variant">{formatNumber(c, locale)}</span>
+          <div className="flex w-full flex-1 items-end">
+            <div
+              className={cn("w-full rounded-t-sm transition-colors", i === peak ? "bg-primary" : "bg-primary/35")}
+              style={{ height: `${Math.max(2, (c / max) * 100)}%` }}
+            />
+          </div>
+          <span className="font-label text-label-sm text-on-surface-variant">{labels[i] ?? ""}</span>
+        </div>
+      ))}
     </div>
   );
 }
