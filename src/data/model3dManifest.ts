@@ -21,6 +21,21 @@ import type { Model3DAsset } from "@/types";
 
 /** Authentic, accurate, model-specific GLBs. Keyed by `${brandId}/${modelSlug}`. */
 export const authentic3dManifest: Record<string, Model3DAsset> = {
+  // Keeway RKZ 200 — generated from ALEKHLAS MOTORS reference photography
+  // (image-to-3d, black/red streetfighter finish), simplified to ~55k triangles and
+  // optimized for the web (meshopt geometry + 2K WebP PBR textures, ~1.7 MB). Baked
+  // authentic materials are shown as-is, so paintMeshes is empty.
+  "keeway/keeway-rkz": {
+    src: "/models/keeway/keeway-rkz.glb",
+    compression: ["meshopt"],
+    paintMeshes: [],
+    bakedMaterials: true,
+    cameraDistance: 4.2,
+    credit:
+      "Authentic 3D model of the Keeway RKZ 200, built from ALEKHLAS MOTORS reference photography.",
+    hotspots: [],
+  },
+
   // Keeway Superlight 200 — generated from ALEKHLAS MOTORS showroom reference
   // photography (image-to-3d), remeshed to ~80k triangles and optimized for the web
   // (meshopt geometry + 2K WebP PBR textures, ~2.2 MB). Shows the bike in its real matte-black
