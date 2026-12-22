@@ -105,7 +105,10 @@ export function ProductImage({
           onError={() => setFailed(true)}
           className={cn(
             "bike-card-img transition-opacity duration-500",
-            grounded ? "object-contain object-bottom" : "object-cover",
+            // Grounded cut-outs: contain + anchor to the floor, and leave breathing room around
+            // the bike (scale down from its base) so it isn't zoomed in tight — the showroom
+            // reads around it.
+            grounded ? "scale-[0.82] object-contain object-bottom origin-bottom" : "object-cover",
             loaded ? "opacity-100" : "opacity-0",
             imageClassName,
           )}

@@ -164,9 +164,9 @@ export default function MotorcycleViewer3D({
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: 1.05,
         }}
-        camera={{ position: [dist * 0.8, dist * 0.45, dist], fov: 35 }}
+        camera={{ position: [dist * 1.0, dist * 0.6, dist * 1.35], fov: 35 }}
       >
-        <PerspectiveCamera makeDefault position={[dist * 0.8, dist * 0.45, dist]} fov={35} />
+        <PerspectiveCamera makeDefault position={[dist * 1.0, dist * 0.6, dist * 1.35]} fov={35} />
 
         {/* Premium studio lighting — generated on-GPU, no external HDR download. */}
         <ambientLight intensity={0.35} />

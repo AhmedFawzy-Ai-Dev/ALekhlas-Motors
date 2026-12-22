@@ -8,6 +8,7 @@ import { lt } from "@/lib/localize";
 import { formatEGP, formatMonthly } from "@/lib/format";
 import { interpolate } from "@/i18n/getDictionary";
 import { ProductImage } from "./ProductImage";
+import { ProductStageBackdrop } from "./ProductStageBackdrop";
 import { FavoriteButton } from "./FavoriteButton";
 import { CompareButton } from "./CompareButton";
 import { StatusBadge } from "@/components/ui/Badge";
@@ -32,7 +33,10 @@ export function MotorcycleCard({
     <article className="bike-card group flex h-full flex-col justify-between overflow-hidden rounded-md border border-outline-variant bg-surface-container shadow-card-rest">
       <div>
         <div className="relative aspect-[4/3] overflow-hidden bg-surface-container-low">
-          <Link href={href} aria-label={m.name} className="block h-full w-full">
+          {/* Showroom hall behind the card image — the bike reads as standing in the showroom
+              (shows through transparent cut-out uploads; full-frame photos cover it). */}
+          <ProductStageBackdrop />
+          <Link href={href} aria-label={m.name} className="relative block h-full w-full">
             <ProductImage
               brandId={m.brandId}
               modelSlug={m.slug}
