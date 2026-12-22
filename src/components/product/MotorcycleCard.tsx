@@ -1,7 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import type { Locale, Motorcycle } from "@/types";
 import type { Dictionary } from "@/i18n/getDictionary";
-import { brandName } from "@/data/brands";
+import { useBrandName } from "@/components/providers/BrandsProvider";
 import { lt } from "@/lib/localize";
 import { formatEGP, formatMonthly } from "@/lib/format";
 import { interpolate } from "@/i18n/getDictionary";
@@ -22,6 +24,7 @@ export function MotorcycleCard({
   dict: Dictionary;
   priority?: boolean;
 }) {
+  const brandName = useBrandName();
   const href = `/${locale}/motorcycles/${m.slug}`;
   const engine = m.engineCc ? `${brandName(m.brandId)} · ${m.engineCc}cc` : `${brandName(m.brandId)} · ${lt(m.engineLabel, locale)}`;
 

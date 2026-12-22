@@ -12,7 +12,7 @@
  * never half-merged). Entities can also be created or hidden. This keeps the
  * merge predictable and type-safe.
  */
-import type { Motorcycle, Branch, Category, Locale } from "@/types";
+import type { Motorcycle, Branch, Category, Brand, Locale } from "@/types";
 
 export const CONTENT_VERSION = 1 as const;
 
@@ -31,6 +31,7 @@ export interface ContentOverrides {
   motorcycles?: EntityOverride<Motorcycle>;
   branches?: EntityOverride<Branch>;
   categories?: EntityOverride<Category>;
+  brands?: EntityOverride<Brand>;
   /** Dot-path dictionary leaf overrides per locale, e.g. "nav.motorcycles". */
   strings?: Partial<Record<Locale, Record<string, string>>>;
 }
@@ -70,6 +71,9 @@ export function mergeBranches(base: Branch[], ov?: EntityOverride<Branch>): Bran
 }
 export function mergeCategories(base: Category[], ov?: EntityOverride<Category>): Category[] {
   return mergeEntities(base, ov, (c) => c.id);
+}
+export function mergeBrands(base: Brand[], ov?: EntityOverride<Brand>): Brand[] {
+  return mergeEntities(base, ov, (b) => b.id);
 }
 
 /**

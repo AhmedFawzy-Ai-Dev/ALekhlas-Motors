@@ -10,8 +10,8 @@ import {
   getRelatedMotorcycles,
   getBranches,
   getCategories,
+  getBrands,
 } from "@/lib/content.server";
-import { brandName } from "@/data/brands";
 import { lt } from "@/lib/localize";
 import { formatEGP } from "@/lib/format";
 import { buildPageMetadata } from "@/lib/seo";
@@ -44,18 +44,20 @@ export async function generateMetadata({ params }: { params: { locale: string; s
 export default async function MotorcycleDetailsPage({ params }: { params: { locale: string; slug: string } }) {
   if (!isLocale(params.locale)) notFound();
   const locale: Locale = params.locale;
-  const [dict, m, branchList, categories, related, allMotorcycles] = await Promise.all([
+  const [dict, m, branchList, categories, related, allMotorcycles, brandList] = await Promise.all([
     getEffectiveDictionary(locale),
     getMotorcycle(params.slug),
     getBranches(),
     getCategories(),
     getRelatedMotorcycles(params.slug, 3),
     getMotorcycles(),
+    getBrands(),
   ]);
   if (!m) notFound();
 
   const category = categories.find((c) => c.id === m.category);
   const branchMap = new Map(branchList.map((b) => [b.id, b]));
+  const brandNameOf = (id: string) => brandList.find((b) => b.id === id)?.name ?? id;
 
   const BASE = "https://alekhlasmotors.eg";
   // Product schema intentionally omits `offers`/price: displayed prices are
@@ -67,7 +69,7 @@ export default async function MotorcycleDetailsPage({ params }: { params: { loca
     sku: m.slug,
     productID: m.slug,
     url: `${BASE}/${locale}/motorcycles/${m.slug}`,
-    brand: { "@type": "Brand", name: brandName(m.brandId) },
+    brand: { "@type": "Brand", name: brandNameOf(m.brandId) },
     category: category ? lt(category.name, locale) : lt(m.engineLabel, locale),
     description: lt(m.tagline, locale),
     image: `${BASE}/brand/logo.png`,
@@ -114,7 +116,7 @@ export default async function MotorcycleDetailsPage({ params }: { params: { loca
             <div className="flex items-start justify-between gap-gutter-sm">
               <div className="flex flex-col gap-gutter-xs">
                 <span className="font-label text-label-md uppercase text-primary">
-                  {brandName(m.brandId)} · {category ? lt(category.name, locale) : lt(m.engineLabel, locale)}
+                  {brandNameOf(m.brandId)} · {category ? lt(category.name, locale) : lt(m.engineLabel, locale)}
                 </span>
                 <h1 className="font-display text-display-md-mobile uppercase text-on-surface sm:text-display-md">{m.name}</h1>
                 <p className="font-body text-body-md text-on-surface-variant">{lt(m.tagline, locale)}</p>

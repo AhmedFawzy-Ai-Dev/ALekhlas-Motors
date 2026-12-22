@@ -8,6 +8,7 @@ import type {
   Motorcycle,
   Branch,
   Category,
+  Brand,
   StockStatus,
   CategoryId,
   LocalizedText,
@@ -258,4 +259,26 @@ export function buildCategory(raw: Record<string, unknown>, existingIds: string[
     ok: true,
     value: { id: id as CategoryId, name, tagline: loc(raw.tagline, 160), icon: str(raw.icon, 40) || "Bike" },
   };
+}
+
+/* ----------------------------------------------------------------------- */
+/* Brands (manufacturers)                                                  */
+/* ----------------------------------------------------------------------- */
+
+export function sanitizeBrandPatch(raw: Record<string, unknown>): Partial<Brand> {
+  const out: Partial<Brand> = {};
+  if ("name" in raw) out.name = str(raw.name, 60);
+  if ("partner" in raw) out.partner = Boolean(raw.partner);
+  return out;
+}
+
+export function buildBrand(raw: Record<string, unknown>, existingIds: string[]): Built<Brand> {
+  const errors: string[] = [];
+  const id = toId(raw.id) || toId(raw.name);
+  if (!id || !isValidId(id)) errors.push("id");
+  else if (existingIds.includes(id)) errors.push("id-taken");
+  const name = str(raw.name, 60);
+  if (name.length < 2) errors.push("name");
+  if (errors.length) return { ok: false, errors };
+  return { ok: true, value: { id, name, partner: Boolean(raw.partner) } };
 }

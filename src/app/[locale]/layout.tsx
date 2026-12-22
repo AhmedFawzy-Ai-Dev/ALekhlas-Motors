@@ -5,7 +5,8 @@ import localFont from "next/font/local";
 import type { Locale } from "@/types";
 import { dir, isLocale, locales } from "@/i18n/config";
 import { getDictionary } from "@/i18n/getDictionary";
-import { getEffectiveDictionary, getMotorcycles } from "@/lib/content.server";
+import { getEffectiveDictionary, getMotorcycles, getBrands } from "@/lib/content.server";
+import { BrandsProvider } from "@/components/providers/BrandsProvider";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { MobileNav } from "@/components/layout/MobileNav";
@@ -132,7 +133,11 @@ export default async function LocaleLayout({
 }) {
   if (!isLocale(params.locale)) notFound();
   const locale: Locale = params.locale;
-  const [dict, catalog] = await Promise.all([getEffectiveDictionary(locale), getMotorcycles()]);
+  const [dict, catalog, brandList] = await Promise.all([
+    getEffectiveDictionary(locale),
+    getMotorcycles(),
+    getBrands(),
+  ]);
 
   return (
     <html
@@ -156,18 +161,20 @@ export default async function LocaleLayout({
 
         <IntroSequence locale={locale} />
 
-        <div id="site-shell" className="flex min-h-screen flex-col">
-          <SmoothScroll>
-            <Header locale={locale} dict={dict} motorcycles={catalog} />
-            <main id="main" className="flex-1 pb-16 lg:pb-0">
-              {children}
-            </main>
-            <Footer locale={locale} dict={dict} />
-          </SmoothScroll>
-          <MobileNav locale={locale} dict={dict} />
-          <CompareBar locale={locale} dict={dict} motorcycles={catalog} />
-          <Toaster />
-        </div>
+        <BrandsProvider brands={brandList}>
+          <div id="site-shell" className="flex min-h-screen flex-col">
+            <SmoothScroll>
+              <Header locale={locale} dict={dict} motorcycles={catalog} />
+              <main id="main" className="flex-1 pb-16 lg:pb-0">
+                {children}
+              </main>
+              <Footer locale={locale} dict={dict} />
+            </SmoothScroll>
+            <MobileNav locale={locale} dict={dict} />
+            <CompareBar locale={locale} dict={dict} motorcycles={catalog} />
+            <Toaster />
+          </div>
+        </BrandsProvider>
       </body>
     </html>
   );

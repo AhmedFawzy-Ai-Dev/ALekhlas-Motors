@@ -3,25 +3,31 @@ import type { Metadata } from "next";
 import type { Locale } from "@/types";
 import { isLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/getDictionary";
-import { motorcycles } from "@/data/motorcycles";
-import { brandName } from "@/data/brands";
-import { branches } from "@/data/branches";
-import { categories } from "@/data/categories";
+import { getMotorcycles, getBranches, getCategories, getBrands } from "@/lib/content.server";
 import { lt } from "@/lib/localize";
 import { authentic3dManifest } from "@/data/model3dManifest";
 import { buildCatalogStats } from "@/lib/dashboard";
 import { AdminDashboard, type AdminModel, type AdminStrings } from "@/components/admin/AdminDashboard";
 
 export const metadata: Metadata = { title: "Media Manager", robots: { index: false } };
+// Reflect live admin overrides (added/edited models, brands, branches).
+export const dynamic = "force-dynamic";
 
-export default function AdminPage({ params }: { params: { locale: string } }) {
+export default async function AdminPage({ params }: { params: { locale: string } }) {
   if (!isLocale(params.locale)) notFound();
   const locale: Locale = params.locale;
   const dict = getDictionary(locale);
+  const [motorcycles, branches, categories, brandList] = await Promise.all([
+    getMotorcycles(),
+    getBranches(),
+    getCategories(),
+    getBrands(),
+  ]);
+  const brandNameOf = (id: string) => brandList.find((b) => b.id === id)?.name ?? id;
 
   const models: AdminModel[] = motorcycles.map((m) => ({
     brandId: m.brandId,
-    brandName: brandName(m.brandId),
+    brandName: brandNameOf(m.brandId),
     slug: m.slug,
     name: m.name,
     colors: m.colors.map((c) => ({ id: c.id, name: lt(c.name, locale), hex: c.hex })),
@@ -83,7 +89,7 @@ export default function AdminPage({ params }: { params: { locale: string } }) {
     dash: dict.admin.dash,
   };
 
-  const catalog = buildCatalogStats(motorcycles, branches, categories, locale);
+  const catalog = buildCatalogStats(motorcycles, branches, categories, locale, brandNameOf);
 
   return (
     <AdminDashboard

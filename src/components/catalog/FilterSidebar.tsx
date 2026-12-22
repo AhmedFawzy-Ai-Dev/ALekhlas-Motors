@@ -4,7 +4,7 @@ import type { Category, Locale } from "@/types";
 import type { Dictionary } from "@/i18n/getDictionary";
 import { cn } from "@/lib/cn";
 import { lt } from "@/lib/localize";
-import { brands } from "@/data/brands";
+import { useBrands } from "@/components/providers/BrandsProvider";
 import { categories as staticCategories } from "@/data/categories";
 import { formatNumber } from "@/lib/format";
 import { colorBuckets, engineBuckets, type Filters } from "./filters";
@@ -29,6 +29,7 @@ export function FilterSidebar({
   locale: Locale;
   dict: Dictionary;
 }) {
+  const brands = useBrands();
   const toggleArray = <T,>(arr: T[], v: T): T[] => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
 
   return (

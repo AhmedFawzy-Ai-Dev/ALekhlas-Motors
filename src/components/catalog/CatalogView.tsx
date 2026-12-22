@@ -7,7 +7,7 @@ import type { Dictionary } from "@/i18n/getDictionary";
 import { interpolate } from "@/i18n/getDictionary";
 import { motorcycles as staticMotorcycles } from "@/data/motorcycles";
 import { categories as staticCategories } from "@/data/categories";
-import { brands, brandName } from "@/data/brands";
+import { useBrands, useBrandName } from "@/components/providers/BrandsProvider";
 import { useShowroomStore } from "@/store/useShowroomStore";
 import { applyFilters, sortList, type Filters } from "./filters";
 import { FilterSidebar } from "./FilterSidebar";
@@ -35,6 +35,8 @@ export function CatalogView({
 }) {
   const favorites = useShowroomStore((s) => s.favorites);
   const hydrated = useShowroomStore((s) => s.hydrated);
+  const brands = useBrands();
+  const brandName = useBrandName();
 
   const priceBounds = useMemo(() => {
     const prices = motorcycles.map((m) => m.cashPriceEGP);

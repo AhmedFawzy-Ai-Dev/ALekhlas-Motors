@@ -9,10 +9,11 @@
 import { promises as fs } from "fs";
 import path from "path";
 import { getSupabase } from "./supabase.server";
-import type { Motorcycle, Branch, Category, Locale } from "@/types";
+import type { Motorcycle, Branch, Category, Brand, Locale } from "@/types";
 import { motorcycles as baseMotorcycles } from "@/data/motorcycles";
 import { branches as baseBranches } from "@/data/branches";
 import { categories as baseCategories } from "@/data/categories";
+import { brands as baseBrands } from "@/data/brands";
 import { getDictionary, type Dictionary } from "@/i18n/getDictionary";
 import {
   type ContentOverrides,
@@ -21,6 +22,7 @@ import {
   mergeMotorcycles,
   mergeBranches,
   mergeCategories,
+  mergeBrands,
   applyStringOverrides,
 } from "./content";
 
@@ -109,6 +111,10 @@ export async function getCategories(): Promise<Category[]> {
   const ov = await readOverrides();
   return mergeCategories(baseCategories, ov.categories);
 }
+export async function getBrands(): Promise<Brand[]> {
+  const ov = await readOverrides();
+  return mergeBrands(baseBrands, ov.brands);
+}
 export async function getEffectiveDictionary(locale: Locale): Promise<Dictionary> {
   const ov = await readOverrides();
   return applyStringOverrides(getDictionary(locale), ov.strings?.[locale]);
@@ -194,6 +200,32 @@ export const deleteCategory = (id: string) =>
     if (wasCreated) c.created = (c.created ?? []).filter((x) => x.id !== id);
     else c.hidden = Array.from(new Set([...(c.hidden ?? []), id]));
     if (c.patch) delete c.patch[id];
+  });
+
+/* ----------------------------------------------------------------------- */
+/* Writers — brands (manufacturers)                                        */
+/* ----------------------------------------------------------------------- */
+
+export const patchBrand = (id: string, fields: Partial<Brand>) =>
+  mutate((ov) => {
+    const b = (ov.brands ??= {});
+    b.patch = { ...b.patch, [id]: { ...b.patch?.[id], ...fields } };
+  });
+
+export const createBrand = (brand: Brand) =>
+  mutate((ov) => {
+    const b = (ov.brands ??= {});
+    b.created = [...(b.created ?? []).filter((c) => c.id !== brand.id), brand];
+    b.hidden = (b.hidden ?? []).filter((s) => s !== brand.id);
+  });
+
+export const deleteBrand = (id: string) =>
+  mutate((ov) => {
+    const b = (ov.brands ??= {});
+    const wasCreated = (b.created ?? []).some((c) => c.id === id);
+    if (wasCreated) b.created = (b.created ?? []).filter((c) => c.id !== id);
+    else b.hidden = Array.from(new Set([...(b.hidden ?? []), id]));
+    if (b.patch) delete b.patch[id];
   });
 
 /* ----------------------------------------------------------------------- */

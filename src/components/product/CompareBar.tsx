@@ -9,7 +9,7 @@ import { cn } from "@/lib/cn";
 import { lt } from "@/lib/localize";
 import { COMPARE_MAX, useShowroomStore } from "@/store/useShowroomStore";
 import { motorcycles as staticMotorcycles } from "@/data/motorcycles";
-import { brandName } from "@/data/brands";
+import { useBrandName } from "@/components/providers/BrandsProvider";
 import { getCategory } from "@/data/categories";
 import { formatEGP, formatMonthly } from "@/lib/format";
 import { interpolate } from "@/i18n/getDictionary";
@@ -32,6 +32,7 @@ export function CompareBar({
   const clear = useShowroomStore((s) => s.clearCompare);
   const toggle = useShowroomStore((s) => s.toggleCompare);
   const [open, setOpen] = useState(false);
+  const brandName = useBrandName();
 
   const bySlug = new Map(motorcycles.map((m) => [m.slug, m]));
   const models = compare.map((s) => bySlug.get(s)).filter(Boolean) as Motorcycle[];

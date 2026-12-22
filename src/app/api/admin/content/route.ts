@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { assertAdmin } from "@/lib/uploads.server";
-import { brands } from "@/data/brands";
 import { getDictionary } from "@/i18n/getDictionary";
 import { isLocale } from "@/i18n/config";
 import { flattenStrings } from "@/lib/content";
@@ -9,6 +8,7 @@ import {
   getMotorcycles,
   getBranches,
   getCategories,
+  getBrands,
   patchMotorcycle,
   createMotorcycle,
   deleteMotorcycle,
@@ -18,6 +18,9 @@ import {
   patchCategory,
   createCategory,
   deleteCategory,
+  patchBrand,
+  createBrand,
+  deleteBrand,
   setString,
   clearString,
 } from "@/lib/content.server";
@@ -28,6 +31,8 @@ import {
   buildBranch,
   sanitizeCategoryPatch,
   buildCategory,
+  sanitizeBrandPatch,
+  buildBrand,
   type Refs,
 } from "@/lib/content-validate";
 
@@ -40,9 +45,9 @@ const bad = (error: string, extra: Record<string, unknown> = {}) =>
   NextResponse.json({ ok: false, error, ...extra }, { status: 400 });
 
 async function refs(): Promise<Refs> {
-  const [cats, brs] = await Promise.all([getCategories(), getBranches()]);
+  const [cats, brs, brandList] = await Promise.all([getCategories(), getBranches(), getBrands()]);
   return {
-    brandIds: brands.map((b) => b.id),
+    brandIds: brandList.map((b) => b.id),
     categoryIds: cats.map((c) => c.id),
     branchIds: brs.map((b) => b.id),
   };
@@ -51,11 +56,12 @@ async function refs(): Promise<Refs> {
 /** GET — token-gated: everything the admin content editor needs. */
 export async function GET(req: NextRequest) {
   if (!assertAdmin(req.headers.get("x-admin-token"))) return unauthorized();
-  const [overrides, motorcycles, branchList, categories] = await Promise.all([
+  const [overrides, motorcycles, branchList, categories, brandList] = await Promise.all([
     readOverrides(),
     getMotorcycles(),
     getBranches(),
     getCategories(),
+    getBrands(),
   ]);
   return NextResponse.json(
     {
@@ -64,7 +70,7 @@ export async function GET(req: NextRequest) {
       motorcycles,
       branches: branchList,
       categories,
-      brands: brands.map((b) => ({ id: b.id, name: b.name })),
+      brands: brandList.map((b) => ({ id: b.id, name: b.name, partner: b.partner ?? false })),
       strings: {
         en: flattenStrings(getDictionary("en")),
         ar: flattenStrings(getDictionary("ar")),
@@ -140,6 +146,30 @@ export async function POST(req: NextRequest) {
       }
       case "deleteCategory": {
         await deleteCategory(String(body.id ?? ""));
+        return ok();
+      }
+
+      /* brands (manufacturers) */
+      case "patchBrand": {
+        const id = String(body.id ?? "");
+        if (!(await getBrands()).some((b) => b.id === id)) return bad("not_found");
+        await patchBrand(id, sanitizeBrandPatch((body.fields ?? {}) as Record<string, unknown>));
+        return ok();
+      }
+      case "createBrand": {
+        const ids = (await getBrands()).map((b) => b.id);
+        const built = buildBrand((body.brand ?? {}) as Record<string, unknown>, ids);
+        if (!built.ok) return bad("validation", { errors: built.errors });
+        await createBrand(built.value);
+        return ok({ id: built.value.id });
+      }
+      case "deleteBrand": {
+        const id = String(body.id ?? "");
+        // Guard: don't orphan models that still reference this brand.
+        if ((await getMotorcycles()).some((m) => m.brandId === id)) {
+          return bad("brand_in_use");
+        }
+        await deleteBrand(id);
         return ok();
       }
 

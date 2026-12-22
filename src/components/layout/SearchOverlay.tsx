@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Locale, Motorcycle } from "@/types";
 import type { Dictionary } from "@/i18n/getDictionary";
 import { motorcycles as staticMotorcycles } from "@/data/motorcycles";
-import { brandName } from "@/data/brands";
+import { useBrandName } from "@/components/providers/BrandsProvider";
 import { formatEGP } from "@/lib/format";
 import { Icon } from "@/components/ui/Icon";
 
@@ -25,6 +25,7 @@ export function SearchOverlay({
 }) {
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  const brandName = useBrandName();
 
   useEffect(() => {
     if (open) {

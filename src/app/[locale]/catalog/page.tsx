@@ -2,8 +2,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import type { CategoryId, Locale } from "@/types";
 import { isLocale } from "@/i18n/config";
-import { getEffectiveDictionary, getMotorcycles, getCategories } from "@/lib/content.server";
-import { brands } from "@/data/brands";
+import { getEffectiveDictionary, getMotorcycles, getCategories, getBrands } from "@/lib/content.server";
 import { buildPageMetadata } from "@/lib/seo";
 import { CatalogView } from "@/components/catalog/CatalogView";
 
@@ -30,14 +29,15 @@ export default async function CatalogPage({
 }) {
   if (!isLocale(params.locale)) notFound();
   const locale: Locale = params.locale;
-  const [dict, motorcycles, categories] = await Promise.all([
+  const [dict, motorcycles, categories, brandList] = await Promise.all([
     getEffectiveDictionary(locale),
     getMotorcycles(),
     getCategories(),
+    getBrands(),
   ]);
 
   const initialCategory = categories.find((c) => c.id === searchParams.category)?.id as CategoryId | undefined;
-  const initialBrand = brands.find((b) => b.id === searchParams.brand)?.id;
+  const initialBrand = brandList.find((b) => b.id === searchParams.brand)?.id;
   const initialFavorites = searchParams.favorites === "1";
 
   return (

@@ -10,7 +10,8 @@ type Toast = (kind: "ok" | "err", text: string) => void;
 
 interface BrandRef {
   id: string;
-  name: { en: string; ar: string };
+  name: string;
+  partner?: boolean;
 }
 interface ContentData {
   motorcycles: Motorcycle[];
@@ -31,36 +32,38 @@ const STATUS_LABEL: Record<StockStatus, { en: string; ar: string }> = {
 
 const DICT = {
   en: {
-    sub: { pricing: "Pricing & stock", models: "Models", branches: "Branches", categories: "Categories", text: "Site text" },
+    sub: { pricing: "Pricing & stock", models: "Models", brands: "Brands", branches: "Branches", categories: "Categories", text: "Site text" },
     hint: "Edits here change the live website immediately. No code or rebuild needed.",
     locked: "Enter your admin token above to manage content.",
     save: "Save", saved: "Saved", delete: "Delete", add: "Add", cancel: "Cancel", create: "Create", edit: "Edit",
     reset: "Reset", resetDefault: "Reset to default", search: "Search…", none: "— not listed —",
-    confirmDeleteModel: "Delete this model from the site?", confirmDeleteBranch: "Delete this branch?", confirmDeleteCat: "Delete this category?",
-    newModel: "New model", newBranch: "New branch", newCategory: "New category",
+    confirmDeleteModel: "Delete this model from the site?", confirmDeleteBranch: "Delete this branch?", confirmDeleteCat: "Delete this category?", confirmDeleteBrand: "Delete this brand?",
+    brandInUse: "Can't delete: models still use this brand.",
+    newModel: "New model", newBranch: "New branch", newCategory: "New category", newBrand: "New brand",
     custom: "Custom", modified: "Edited",
-    f: { name: "Name", slug: "Slug (url)", brand: "Brand", category: "Category", cash: "Cash price (EGP)", monthly: "Monthly (EGP)", status: "Stock", featured: "Featured on home", popularity: "Popularity (0–100)", tagline: "Tagline", engine: "Engine label", city: "City", icon: "Icon name", en: "English", ar: "العربية", availability: "Availability by branch" },
+    f: { name: "Name", slug: "Slug (url)", brand: "Brand", category: "Category", cash: "Cash price (EGP)", monthly: "Monthly (EGP)", status: "Stock", featured: "Featured on home", popularity: "Popularity (0–100)", tagline: "Tagline", engine: "Engine label", city: "City", icon: "Icon name", partner: "Partner brand", en: "English", ar: "العربية", availability: "Availability by branch" },
     sec: { colors: "Colours", specs: "Specifications", story: "Story / highlights", addColor: "Add colour", addGroup: "Add spec group", addItem: "Add row", addChapter: "Add chapter", group: "Group title", item: "Spec row", label: "Label", value: "Value", component: "Component", title: "Title", body: "Text", hex: "Colour hex", remove: "Remove", empty: "None yet." },
     err: "Something went wrong.", required: "Fill the required fields.",
     overridden: "overrides", clearAll: "Showing overridden only", onlyOverrides: "Only edited",
   },
   ar: {
-    sub: { pricing: "الأسعار والمخزون", models: "الموديلات", branches: "الفروع", categories: "الفئات", text: "نصوص الموقع" },
+    sub: { pricing: "الأسعار والمخزون", models: "الموديلات", brands: "الماركات", branches: "الفروع", categories: "الفئات", text: "نصوص الموقع" },
     hint: "التعديلات هنا بتغيّر الموقع الحيّ فورًا. من غير كود ولا إعادة بناء.",
     locked: "اكتب توكن الأدمن فوق عشان تدير المحتوى.",
     save: "حفظ", saved: "تم الحفظ", delete: "حذف", add: "إضافة", cancel: "إلغاء", create: "إنشاء", edit: "تعديل",
     reset: "استرجاع", resetDefault: "استرجاع الأصلي", search: "بحث…", none: "— غير متاح —",
-    confirmDeleteModel: "تحذف الموديل ده من الموقع؟", confirmDeleteBranch: "تحذف الفرع ده؟", confirmDeleteCat: "تحذف الفئة دي؟",
-    newModel: "موديل جديد", newBranch: "فرع جديد", newCategory: "فئة جديدة",
+    confirmDeleteModel: "تحذف الموديل ده من الموقع؟", confirmDeleteBranch: "تحذف الفرع ده؟", confirmDeleteCat: "تحذف الفئة دي؟", confirmDeleteBrand: "تحذف الماركة دي؟",
+    brandInUse: "مش هينفع الحذف: فيه موديلات لسه بتستخدم الماركة دي.",
+    newModel: "موديل جديد", newBranch: "فرع جديد", newCategory: "فئة جديدة", newBrand: "ماركة جديدة",
     custom: "مُضاف", modified: "مُعدّل",
-    f: { name: "الاسم", slug: "المعرّف (الرابط)", brand: "الماركة", category: "الفئة", cash: "سعر الكاش (ج.م)", monthly: "القسط الشهري (ج.م)", status: "المخزون", featured: "مميّز في الصفحة الرئيسية", popularity: "الشهرة (0–100)", tagline: "الوصف المختصر", engine: "وصف المحرك", city: "المدينة", icon: "اسم الأيقونة", en: "English", ar: "العربية", availability: "التوفّر حسب الفرع" },
+    f: { name: "الاسم", slug: "المعرّف (الرابط)", brand: "الماركة", category: "الفئة", cash: "سعر الكاش (ج.م)", monthly: "القسط الشهري (ج.م)", status: "المخزون", featured: "مميّز في الصفحة الرئيسية", popularity: "الشهرة (0–100)", tagline: "الوصف المختصر", engine: "وصف المحرك", city: "المدينة", icon: "اسم الأيقونة", partner: "ماركة شريكة", en: "English", ar: "العربية", availability: "التوفّر حسب الفرع" },
     sec: { colors: "الألوان", specs: "المواصفات", story: "القصة / المميزات", addColor: "إضافة لون", addGroup: "إضافة مجموعة مواصفات", addItem: "إضافة صف", addChapter: "إضافة فصل", group: "عنوان المجموعة", item: "صف مواصفة", label: "التسمية", value: "القيمة", component: "الجزء", title: "العنوان", body: "النص", hex: "كود اللون", remove: "حذف", empty: "لا يوجد بعد." },
     err: "حصل خطأ.", required: "املأ الحقول المطلوبة.",
     overridden: "تعديلات", clearAll: "المعدّلة فقط", onlyOverrides: "المعدّلة فقط",
   },
 } as const;
 
-type SubTab = "pricing" | "models" | "branches" | "categories" | "text";
+type SubTab = "pricing" | "models" | "brands" | "branches" | "categories" | "text";
 
 export function ContentManager({
   token,
@@ -131,6 +134,7 @@ export function ContentManager({
   const tabs: { id: SubTab; label: string; icon: IconName }[] = [
     { id: "pricing", label: t.sub.pricing, icon: "CreditCard" },
     { id: "models", label: t.sub.models, icon: "Bike" },
+    { id: "brands", label: t.sub.brands, icon: "Store" },
     { id: "branches", label: t.sub.branches, icon: "MapPin" },
     { id: "categories", label: t.sub.categories, icon: "Layers" },
     { id: "text", label: t.sub.text, icon: "Info" },
@@ -163,6 +167,8 @@ export function ContentManager({
         <PricingEditor data={data} t={t} L={L} locale={locale} post={post} />
       ) : sub === "models" ? (
         <ModelsEditor data={data} t={t} L={L} locale={locale} post={post} />
+      ) : sub === "brands" ? (
+        <BrandsEditor data={data} t={t} post={post} onToast={onToast} />
       ) : sub === "branches" ? (
         <BranchesEditor data={data} t={t} L={L} locale={locale} post={post} />
       ) : sub === "categories" ? (
@@ -409,7 +415,7 @@ function ModelsEditor({ data, t, L, locale, post }: { data: ContentData; t: TT; 
                 <div className="flex flex-col gap-0.5">
                   <span className="font-title text-body-md text-on-surface">{m.name}</span>
                   <span className="font-body text-body-sm text-on-surface-variant">
-                    {data.brands.find((b) => b.id === m.brandId)?.name && L(data.brands.find((b) => b.id === m.brandId)!.name)} · {m.slug}
+                    {data.brands.find((b) => b.id === m.brandId)?.name ?? m.brandId} · {m.slug}
                   </span>
                 </div>
                 <div className="flex items-center gap-gutter-xs">
@@ -498,7 +504,7 @@ function ModelForm({
           <select className={inputCls} value={brandId} onChange={(e) => setBrandId(e.target.value)}>
             {data.brands.map((b) => (
               <option key={b.id} value={b.id}>
-                {locale === "ar" ? b.name.ar || b.name.en : b.name.en}
+                {b.name}
               </option>
             ))}
           </select>
@@ -861,6 +867,98 @@ function CategoryForm({
       </div>
       <div className="flex items-center gap-gutter-xs">
         <SaveBtn onClick={() => void save()} disabled={busy || !nameEn} label={isNew ? t.create : t.save} />
+        {onDone && <GhostBtn onClick={onDone} label={t.cancel} />}
+        {onDelete && <GhostBtn onClick={onDelete} label={t.delete} icon="Trash" danger />}
+      </div>
+    </Card>
+  );
+}
+
+/* ----------------------------------------------------------------------- */
+/* Brands (manufacturers)                                                  */
+/* ----------------------------------------------------------------------- */
+
+function BrandsEditor({ data, t, post, onToast }: { data: ContentData; t: TT; post: Post; onToast: Toast }) {
+  const [adding, setAdding] = useState(false);
+  const createdIds = new Set(data.overrides.brands?.created?.map((b) => b.id) ?? []);
+  const del = async (id: string) => {
+    if (data.motorcycles.some((m) => m.brandId === id)) {
+      onToast("err", t.brandInUse);
+      return;
+    }
+    if (!window.confirm(t.confirmDeleteBrand)) return;
+    await post({ action: "deleteBrand", id });
+  };
+  return (
+    <div className="flex flex-col gap-gutter-md">
+      <div>
+        <GhostBtn onClick={() => setAdding((v) => !v)} label={t.newBrand} icon="Plus" />
+      </div>
+      {adding && <BrandForm t={t} post={post} onDone={() => setAdding(false)} />}
+      <div className="grid grid-cols-1 gap-gutter-sm sm:grid-cols-2">
+        {data.brands.map((b) => (
+          <BrandForm
+            key={b.id}
+            brand={b}
+            t={t}
+            post={post}
+            badge={createdIds.has(b.id) ? t.custom : undefined}
+            onDelete={() => void del(b.id)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function BrandForm({
+  brand,
+  t,
+  post,
+  onDone,
+  onDelete,
+  badge,
+}: {
+  brand?: BrandRef;
+  t: TT;
+  post: Post;
+  onDone?: () => void;
+  onDelete?: () => void;
+  badge?: string;
+}) {
+  const isNew = !brand;
+  const [name, setName] = useState(brand?.name ?? "");
+  const [slug, setSlug] = useState("");
+  const [partner, setPartner] = useState(Boolean(brand?.partner));
+  const [busy, setBusy] = useState(false);
+
+  const save = async () => {
+    setBusy(true);
+    const ok = isNew
+      ? await post({ action: "createBrand", brand: { id: slug || name, name, partner } })
+      : await post({ action: "patchBrand", id: brand!.id, fields: { name, partner } });
+    setBusy(false);
+    if (ok && onDone) onDone();
+  };
+
+  return (
+    <Card badge={badge ? { text: badge, tone: "custom" } : undefined}>
+      <div className="grid grid-cols-1 gap-gutter-sm sm:grid-cols-2">
+        <Field label={t.f.name}>
+          <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="BENELLI" />
+        </Field>
+        {isNew && (
+          <Field label={t.f.slug}>
+            <input className={inputCls} dir="ltr" value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="benelli" />
+          </Field>
+        )}
+        <label className="flex items-center gap-gutter-xs font-body text-body-sm text-on-surface sm:col-span-2">
+          <input type="checkbox" checked={partner} onChange={(e) => setPartner(e.target.checked)} />
+          {t.f.partner}
+        </label>
+      </div>
+      <div className="flex items-center gap-gutter-xs">
+        <SaveBtn onClick={() => void save()} disabled={busy || name.trim().length < 2} label={isNew ? t.create : t.save} />
         {onDone && <GhostBtn onClick={onDone} label={t.cancel} />}
         {onDelete && <GhostBtn onClick={onDelete} label={t.delete} icon="Trash" danger />}
       </div>

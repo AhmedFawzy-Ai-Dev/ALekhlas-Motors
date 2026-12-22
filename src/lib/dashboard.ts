@@ -75,6 +75,8 @@ export function buildCatalogStats(
   branches: Branch[],
   categories: Category[],
   locale: Locale,
+  /** Resolve a brand id to its display name (defaults to the static list). */
+  brandNameOf: (id: string) => string = brandName,
 ): CatalogStats {
   const stock: Record<StockStatus, number> = { ...EMPTY_STOCK };
   const brandSet = new Set<string>();
@@ -109,7 +111,7 @@ export function buildCatalogStats(
       slug: m.slug,
       name: m.name,
       brandId: m.brandId,
-      brand: brandName(m.brandId),
+      brand: brandNameOf(m.brandId),
       category: m.category,
       cashPriceEGP: m.cashPriceEGP,
       monthlyEstimateEGP: m.monthlyEstimateEGP,

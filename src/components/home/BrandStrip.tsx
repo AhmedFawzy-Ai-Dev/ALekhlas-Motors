@@ -1,10 +1,13 @@
+"use client";
+
 import Link from "next/link";
 import type { Locale } from "@/types";
 import type { Dictionary } from "@/i18n/getDictionary";
-import { brands } from "@/data/brands";
+import { useBrands } from "@/components/providers/BrandsProvider";
 import { Reveal } from "@/components/motion/Reveal";
 
 export function BrandStrip({ locale, dict }: { locale: Locale; dict: Dictionary }) {
+  const brands = useBrands();
   return (
     <section id="brands" className="border-y border-outline-variant bg-surface-container py-section-sm">
       <div className="mx-auto flex max-w-7xl flex-col gap-gutter-lg px-page-margin-mobile sm:px-page-margin-desktop">
