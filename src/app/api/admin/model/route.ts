@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { motorcycles } from "@/data/motorcycles";
+import { getMotorcycles } from "@/lib/content.server";
 import { MAX_MODEL_BYTES, modelKey } from "@/lib/uploads";
 import { assertAdmin, saveProductModel, removeProductModel } from "@/lib/uploads.server";
 
@@ -30,7 +30,10 @@ export async function POST(req: NextRequest) {
   const modelSlug = String(form.get("modelSlug") ?? "").trim();
   const file = form.get("file");
 
-  if (!motorcycles.some((m) => m.brandId === brandId && m.slug === modelSlug)) {
+  // Validate against the EFFECTIVE catalogue (static list + admin-created models),
+  // so models added through the Content tab can also receive a GLB upload.
+  const catalogue = await getMotorcycles();
+  if (!catalogue.some((m) => m.brandId === brandId && m.slug === modelSlug)) {
     return bad("unknown model");
   }
   if (!(file instanceof File)) return bad("no file provided");
