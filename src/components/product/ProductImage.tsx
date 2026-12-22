@@ -84,6 +84,11 @@ export function ProductImage({
   }, [brandId, modelSlug, colorId, angleId]);
 
   const showPhoto = src && !failed;
+  // Admin-uploaded photos are background-free cut-outs (served from /api/…): show the whole bike
+  // standing on the stage floor — contained and anchored to the bottom so the showroom backdrop
+  // reads behind and beside it. Build-time studio photos keep their full-frame cover crop.
+  const isUpload = Boolean(src && (src.startsWith("/api/") || /^https?:\/\//.test(src)));
+  const grounded = isUpload && !compact;
 
   return (
     <div className={cn("relative h-full w-full overflow-hidden", className)}>
@@ -95,11 +100,12 @@ export function ProductImage({
           fill
           sizes={sizes}
           priority={priority}
-          unoptimized={src.startsWith("/api/") || /^https?:\/\//.test(src)}
+          unoptimized={isUpload}
           onLoad={() => setLoaded(true)}
           onError={() => setFailed(true)}
           className={cn(
-            "bike-card-img object-cover transition-opacity duration-500",
+            "bike-card-img transition-opacity duration-500",
+            grounded ? "object-contain object-bottom" : "object-cover",
             loaded ? "opacity-100" : "opacity-0",
             imageClassName,
           )}

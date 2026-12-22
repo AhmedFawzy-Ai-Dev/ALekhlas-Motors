@@ -24,7 +24,7 @@ import { cn } from "@/lib/cn";
 import { lt } from "@/lib/localize";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { ProductStageBackdrop } from "../ProductStageBackdrop";
-import { GLBModel } from "./GLBModel";
+import { GLBModel, STAGE_GROUND_Y } from "./GLBModel";
 
 export default function MotorcycleViewer3D({
   resolved,
@@ -49,6 +49,9 @@ export default function MotorcycleViewer3D({
   const [autoRotate, setAutoRotate] = useState(profile.autoRotate && !reduce);
   const [activeHotspot, setActiveHotspot] = useState<string | null>(null);
   const [inView, setInView] = useState(true);
+  // World Y of the grounded model's centre (reported by GLBModel). The camera orbits this point
+  // so the bike spins in place on the floor, and model-space hotspots are shifted by it.
+  const [centerY, setCenterY] = useState(0);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
@@ -65,9 +68,12 @@ export default function MotorcycleViewer3D({
     if (!activeHotspot) return null;
     const h = asset.hotspots?.find((x) => x.id === activeHotspot);
     if (!h) return null;
+    // Hotspots are authored around a centred model; the model is now grounded, so lift every
+    // target by centerY to keep the camera framing the real part.
+    const off = (p: [number, number, number]): [number, number, number] => [p[0], p[1] + centerY, p[2]];
     // Explicit per-hotspot framing wins (e.g. the tank, seen from the front looking down).
     if (h.camPos) {
-      return { pos: h.camPos, look: h.camTarget ?? h.position };
+      return { pos: off(h.camPos), look: off(h.camTarget ?? h.position) };
     }
     const [hx, hy, hz] = h.position;
     let dx = hx;
@@ -78,10 +84,10 @@ export default function MotorcycleViewer3D({
     dz /= len;
     const fd = dist * 0.6;
     return {
-      pos: [hx + dx * fd, hy + 0.55, hz + dz * fd] as [number, number, number],
-      look: [hx, hy, hz] as [number, number, number],
+      pos: [hx + dx * fd, hy + centerY + 0.55, hz + dz * fd] as [number, number, number],
+      look: [hx, hy + centerY, hz] as [number, number, number],
     };
-  }, [activeHotspot, asset.hotspots, dist]);
+  }, [activeHotspot, asset.hotspots, dist, centerY]);
 
   // Pause all rendering while the viewer is scrolled out of the viewport.
   useEffect(() => {
@@ -118,9 +124,22 @@ export default function MotorcycleViewer3D({
     };
   }, []);
 
+  // Aim the orbit pivot at the grounded model's centre (updated once GLBModel reports it), so
+  // auto-rotate spins the bike in place on the floor rather than around the world origin.
+  useEffect(() => {
+    const c = controlsRef.current;
+    if (!c) return;
+    c.target.set(0, centerY, 0);
+    c.update();
+  }, [centerY]);
+
   const resetView = useCallback(() => {
-    controlsRef.current?.reset();
-  }, []);
+    const c = controlsRef.current;
+    if (!c) return;
+    c.reset();
+    c.target.set(0, centerY, 0);
+    c.update();
+  }, [centerY]);
 
   return (
     <div
@@ -166,7 +185,7 @@ export default function MotorcycleViewer3D({
         </Environment>
 
         <Suspense fallback={null}>
-          <GLBModel asset={asset} color={paint} explodeTarget={explode ? 1 : 0} />
+          <GLBModel asset={asset} color={paint} explodeTarget={explode ? 1 : 0} onFit={setCenterY} />
 
           {/* Interactive component hotspots — small markers anchored to model-space points,
               occluded on the far side. Clicking one flies the 3D camera in to frame that part
@@ -178,7 +197,7 @@ export default function MotorcycleViewer3D({
             return (
               <Html
                 key={h.id}
-                position={h.position}
+                position={[h.position[0], h.position[1] + centerY, h.position[2]]}
                 center
                 occlude
                 zIndexRange={[30, 0]}
@@ -200,7 +219,7 @@ export default function MotorcycleViewer3D({
           })}
         </Suspense>
 
-        <ContactShadows position={[0, -1.05, 0]} opacity={0.5} scale={8} blur={2.6} far={3} resolution={profile.tier === "low" ? 256 : 512} />
+        <ContactShadows position={[0, STAGE_GROUND_Y - 0.02, 0]} opacity={0.55} scale={6} blur={2.4} far={3} resolution={profile.tier === "low" ? 256 : 512} />
 
         <OrbitControls
           ref={controlsRef}

@@ -6,6 +6,13 @@ import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import type { Model3DAsset } from "@/types";
 
+/**
+ * Stage ground plane (normalized units). The model's wheels are dropped here so the bike
+ * stands on the floor / its contact shadow instead of floating. The viewer places the contact
+ * shadow at this same height and orbits the camera around the model's centre.
+ */
+export const STAGE_GROUND_Y = -1;
+
 /** Crisp textures at grazing angles and on close zoom: max anisotropic filtering + mipmaps. */
 function sharpenTextures(mat: THREE.MeshStandardMaterial, maxAniso: number) {
   const maps = [mat.map, mat.normalMap, mat.roughnessMap, mat.metalnessMap, mat.aoMap, mat.emissiveMap];
@@ -41,12 +48,16 @@ export function GLBModel({
   color,
   explodeTarget,
   onReady,
+  onFit,
 }: {
   asset: Model3DAsset;
   color: string | null;
   /** 0 = assembled, 1 = fully exploded */
   explodeTarget: number;
   onReady?: () => void;
+  /** Reports the model's vertical centre (world Y) after it is grounded, so the viewer can
+   *  aim the orbit camera and shift model-space hotspots by the same amount. */
+  onFit?: (centerY: number) => void;
 }) {
   // Draco decoder served locally from /public/draco (only fetched if the GLB is Draco-packed);
   // Meshopt is decoded by the bundled decoder (no external files). KTX2: see README — attach a
@@ -72,9 +83,16 @@ export function GLBModel({
     const scale = 2 / maxDim;
 
     const group = new THREE.Group();
-    clone.position.sub(center);
+    // Centre on X/Z, but drop the model's BASE to the local ground plane so after scaling the
+    // wheels sit at y=0; the whole group is then lowered to STAGE_GROUND_Y — the bike stands on
+    // the stage floor (and its contact shadow) rather than floating at mid-height.
+    clone.position.set(-center.x, -box.min.y, -center.z);
     group.add(clone);
     group.scale.setScalar(scale);
+    group.position.y = STAGE_GROUND_Y;
+    // World Y of the model's vertical centre once grounded — the viewer orbits here and shifts
+    // every model-space hotspot by this amount (they were authored around a centred model).
+    group.userData.centerY = STAGE_GROUND_Y + (size.y * scale) / 2;
 
     // Clone paint materials (so recolouring never mutates the cached original) and
     // collect explodable parts (direct children of the loaded scene).
@@ -150,7 +168,8 @@ export function GLBModel({
 
   useEffect(() => {
     onReady?.();
-  }, [onReady]);
+    onFit?.((root.userData.centerY as number) ?? 0);
+  }, [onReady, onFit, root]);
 
   // Smoothly animate the exploded view.
   useFrame((_, delta) => {
