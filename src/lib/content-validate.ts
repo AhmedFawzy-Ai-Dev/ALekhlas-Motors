@@ -294,6 +294,14 @@ const socialUrl = (v: unknown): string => {
   return /^https?:\/\//i.test(t) ? t : `https://${t}`;
 };
 
+/** A safe asset URL: "" (reset), a site-relative path (/media…, /showroom…), or http(s). */
+const assetUrl = (v: unknown): string => {
+  const t = str(v, 400);
+  if (!t) return "";
+  if (t.startsWith("/")) return t;
+  return /^https?:\/\//i.test(t) ? t : "";
+};
+
 export function sanitizeSettings(raw: Record<string, unknown>): Partial<SiteSettings> {
   const out: Partial<SiteSettings> = {};
   if ("whatsapp" in raw) out.whatsapp = str(raw.whatsapp, 20).replace(/[^0-9]/g, "");
@@ -306,5 +314,6 @@ export function sanitizeSettings(raw: Record<string, unknown>): Partial<SiteSett
       youtube: socialUrl(s.youtube),
     };
   }
+  if ("showroomBackdrop" in raw) out.showroomBackdrop = assetUrl(raw.showroomBackdrop);
   return out;
 }

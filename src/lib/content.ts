@@ -26,11 +26,17 @@ export interface SiteSettings {
     tiktok: string;
     youtube: string;
   };
+  /**
+   * Public URL of the showroom backdrop shown behind every product (2D photos,
+   * 3D model, catalog cards). Empty → the built-in default (/showroom/stage.webp).
+   */
+  showroomBackdrop: string;
 }
 
 export const DEFAULT_SETTINGS: SiteSettings = {
   whatsapp: "201000000001",
   social: { facebook: "", instagram: "", tiktok: "", youtube: "" },
+  showroomBackdrop: "",
 };
 
 /** Deep-merge stored settings over the defaults (nested `social` included). */
@@ -38,6 +44,7 @@ export function mergeSettings(ov?: Partial<SiteSettings>): SiteSettings {
   return {
     whatsapp: ov?.whatsapp?.trim() || DEFAULT_SETTINGS.whatsapp,
     social: { ...DEFAULT_SETTINGS.social, ...(ov?.social ?? {}) },
+    showroomBackdrop: ov?.showroomBackdrop?.trim() || DEFAULT_SETTINGS.showroomBackdrop,
   };
 }
 

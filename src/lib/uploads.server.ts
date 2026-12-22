@@ -165,6 +165,41 @@ export async function saveProductImage(input: SaveImageInput): Promise<string> {
   return served;
 }
 
+/* -------------------- site-wide assets (showroom backdrop, …) -------------------- */
+
+/**
+ * Persist a single site-wide image asset (e.g. the showroom backdrop) under a
+ * reserved `_site/` namespace and return its served URL. Replaces any previous
+ * file for the same name (other extension) so nothing stale lingers.
+ */
+export async function saveSiteAsset(name: string, ext: string, bytes: Buffer): Promise<string> {
+  if (getSupabase()) {
+    await removeMedia(KNOWN_IMAGE_EXTS.filter((e) => e !== ext).map((e) => `_site/${name}.${e}`));
+    return putMedia(`_site/${name}.${ext}`, bytes, ext);
+  }
+  const absDir = path.join(PUBLIC_DIR, "products", "_site");
+  await fs.mkdir(absDir, { recursive: true });
+  await Promise.all(
+    KNOWN_IMAGE_EXTS.filter((e) => e !== ext).map((e) =>
+      fs.rm(path.join(absDir, `${name}.${e}`), { force: true }).catch(() => {}),
+    ),
+  );
+  await fs.writeFile(path.join(absDir, `${name}.${ext}`), bytes);
+  return mediaUrl(path.posix.join("_site", `${name}.${ext}`));
+}
+
+/** Remove every stored extension of a site-wide asset. */
+export async function removeSiteAsset(name: string): Promise<void> {
+  if (getSupabase()) {
+    await removeMedia(KNOWN_IMAGE_EXTS.map((e) => `_site/${name}.${e}`));
+    return;
+  }
+  const absDir = path.join(PUBLIC_DIR, "products", "_site");
+  await Promise.all(
+    KNOWN_IMAGE_EXTS.map((e) => fs.rm(path.join(absDir, `${name}.${e}`), { force: true }).catch(() => {})),
+  );
+}
+
 /* -------------------- authentic 3D models (GLB) -------------------- */
 
 /** Read the 3D-model index (empty object if none / unreadable). */

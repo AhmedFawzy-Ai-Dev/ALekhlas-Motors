@@ -37,7 +37,7 @@ const DICT = {
     sub: { pricing: "Pricing & stock", models: "Models", featured: "Featured", home: "Home page", brands: "Brands", branches: "Branches", categories: "Categories", settings: "Settings", text: "Site text" },
     feat: { title: "Featured on the homepage", hint: "Choose which models appear in the homepage Featured section, and drag the order with the arrows.", none: "No featured models yet — add one from below.", others: "Other models", add: "Feature", remove: "Unfeature", up: "Move up", down: "Move down" },
     homeT: { title: "Home-page sections", hint: "Show, hide and reorder the sections under the hero. The hero always stays at the top.", on: "Shown", off: "Hidden", up: "Move up", down: "Move down", save: "Save layout", sections: { categories: "Categories grid", brands: "Brand strip", featured: "Featured models", installment: "Installment banner", offers: "Offers & why us", wholesale: "Wholesale & branches" } },
-    set: { title: "Contact & social", whatsapp: "WhatsApp number", whatsappHint: "International digits only, e.g. 201001234567. Drives every WhatsApp button.", social: "Social links", facebook: "Facebook URL", instagram: "Instagram URL", tiktok: "TikTok URL", youtube: "YouTube URL", socialHint: "Leave blank to hide an icon." },
+    set: { title: "Contact & social", whatsapp: "WhatsApp number", whatsappHint: "International digits only, e.g. 201001234567. Drives every WhatsApp button.", social: "Social links", facebook: "Facebook URL", instagram: "Instagram URL", tiktok: "TikTok URL", youtube: "YouTube URL", socialHint: "Leave blank to hide an icon.", bgTitle: "Showroom backdrop", bgHint: "The background shown behind every product (photos, 3D model, catalog cards). Upload a photo of your showroom. WebP/JPEG/PNG, up to 10MB.", bgUpload: "Upload backdrop", bgReset: "Reset to default", bgDefault: "Using the built-in default backdrop." },
     hint: "Edits here change the live website immediately. No code or rebuild needed.",
     locked: "Enter your admin token above to manage content.",
     save: "Save", saved: "Saved", delete: "Delete", add: "Add", cancel: "Cancel", create: "Create", edit: "Edit",
@@ -55,7 +55,7 @@ const DICT = {
     sub: { pricing: "الأسعار والمخزون", models: "الموديلات", featured: "المميّزة", home: "الصفحة الرئيسية", brands: "الماركات", branches: "الفروع", categories: "الفئات", settings: "الإعدادات", text: "نصوص الموقع" },
     feat: { title: "المميّزة في الصفحة الرئيسية", hint: "اختار الموديلات اللي تظهر في قسم المميّزة في الهوم، ورتّبها بالأسهم.", none: "مفيش موديلات مميّزة لسه — ضيف من تحت.", others: "باقي الموديلات", add: "تمييز", remove: "إلغاء التمييز", up: "تحريك لفوق", down: "تحريك لتحت" },
     homeT: { title: "سكاشن الصفحة الرئيسية", hint: "اظهر، اخفي، ورتّب السكاشن اللي تحت الهيرو. الهيرو بيفضل دايمًا فوق.", on: "ظاهر", off: "مخفي", up: "تحريك لفوق", down: "تحريك لتحت", save: "حفظ الترتيب", sections: { categories: "شبكة الفئات", brands: "شريط الماركات", featured: "الموديلات المميّزة", installment: "بانر التقسيط", offers: "العروض وليه إحنا", wholesale: "الجملة والفروع" } },
-    set: { title: "التواصل والسوشيال", whatsapp: "رقم الواتساب", whatsappHint: "أرقام دولية بس، مثال 201001234567. ده اللي بيتحكم في كل أزرار الواتساب.", social: "روابط السوشيال", facebook: "رابط فيسبوك", instagram: "رابط إنستجرام", tiktok: "رابط تيك توك", youtube: "رابط يوتيوب", socialHint: "سيبه فاضي عشان تخفي الأيقونة." },
+    set: { title: "التواصل والسوشيال", whatsapp: "رقم الواتساب", whatsappHint: "أرقام دولية بس، مثال 201001234567. ده اللي بيتحكم في كل أزرار الواتساب.", social: "روابط السوشيال", facebook: "رابط فيسبوك", instagram: "رابط إنستجرام", tiktok: "رابط تيك توك", youtube: "رابط يوتيوب", socialHint: "سيبه فاضي عشان تخفي الأيقونة.", bgTitle: "خلفية الشوروم", bgHint: "الخلفية اللي بتظهر ورا كل منتج (الصور، الموديل 3D، كروت الكتالوج). ارفع صورة للمعرض بتاعك. WebP/JPEG/PNG، لحد 10 ميجا.", bgUpload: "رفع الخلفية", bgReset: "رجوع للافتراضي", bgDefault: "بتستخدم الخلفية الافتراضية." },
     hint: "التعديلات هنا بتغيّر الموقع الحيّ فورًا. من غير كود ولا إعادة بناء.",
     locked: "اكتب توكن الأدمن فوق عشان تدير المحتوى.",
     save: "حفظ", saved: "تم الحفظ", delete: "حذف", add: "إضافة", cancel: "إلغاء", create: "إنشاء", edit: "تعديل",
@@ -189,7 +189,7 @@ export function ContentManager({
       ) : sub === "home" ? (
         <HomeEditor data={data} t={t} post={post} />
       ) : sub === "settings" ? (
-        <SettingsEditor data={data} t={t} post={post} />
+        <SettingsEditor data={data} t={t} post={post} token={token} reload={load} onToast={onToast} />
       ) : (
         <StringsEditor data={data} t={t} locale={locale} post={post} />
       )}
@@ -1137,7 +1137,21 @@ function HomeEditor({ data, t, post }: { data: ContentData; t: TT; post: Post })
 /* Site settings (contact + social)                                        */
 /* ----------------------------------------------------------------------- */
 
-function SettingsEditor({ data, t, post }: { data: ContentData; t: TT; post: Post }) {
+function SettingsEditor({
+  data,
+  t,
+  post,
+  token,
+  reload,
+  onToast,
+}: {
+  data: ContentData;
+  t: TT;
+  post: Post;
+  token: string;
+  reload: () => Promise<void>;
+  onToast: Toast;
+}) {
   const s = data.settings;
   const [whatsapp, setWhatsapp] = useState(s.whatsapp ?? "");
   const [facebook, setFacebook] = useState(s.social.facebook ?? "");
@@ -1145,6 +1159,7 @@ function SettingsEditor({ data, t, post }: { data: ContentData; t: TT; post: Pos
   const [tiktok, setTiktok] = useState(s.social.tiktok ?? "");
   const [youtube, setYoutube] = useState(s.social.youtube ?? "");
   const [busy, setBusy] = useState(false);
+  const [bgBusy, setBgBusy] = useState(false);
 
   const save = async () => {
     setBusy(true);
@@ -1153,6 +1168,43 @@ function SettingsEditor({ data, t, post }: { data: ContentData; t: TT; post: Pos
       settings: { whatsapp, social: { facebook, instagram, tiktok, youtube } },
     });
     setBusy(false);
+  };
+
+  // The custom backdrop is uploaded (and activated) in one request; then refresh the preview.
+  const backdrop = s.showroomBackdrop?.trim() || "";
+  const uploadBackdrop = async (file: File) => {
+    setBgBusy(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/admin/site-asset", { method: "POST", headers: { "x-admin-token": token }, body: fd });
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok || !json.ok) {
+        onToast("err", t.err);
+      } else {
+        onToast("ok", t.saved);
+        await reload();
+      }
+    } catch {
+      onToast("err", t.err);
+    } finally {
+      setBgBusy(false);
+    }
+  };
+  const resetBackdrop = async () => {
+    setBgBusy(true);
+    try {
+      const res = await fetch("/api/admin/site-asset", { method: "DELETE", headers: { "x-admin-token": token } });
+      if (!res.ok) onToast("err", t.err);
+      else {
+        onToast("ok", t.saved);
+        await reload();
+      }
+    } catch {
+      onToast("err", t.err);
+    } finally {
+      setBgBusy(false);
+    }
   };
 
   return (
@@ -1186,6 +1238,49 @@ function SettingsEditor({ data, t, post }: { data: ContentData; t: TT; post: Pos
         <span className="font-body text-body-sm text-on-surface-variant">{t.set.socialHint}</span>
         <div>
           <SaveBtn onClick={() => void save()} disabled={busy} label={t.save} />
+        </div>
+      </Card>
+
+      <Card>
+        <h3 className="font-title text-title-sm text-on-surface">{t.set.bgTitle}</h3>
+        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-md border border-outline-variant bg-surface-container-low">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={backdrop || "/showroom/stage.webp"} alt="" className="h-full w-full object-cover" />
+        </div>
+        <span className="font-body text-body-sm text-on-surface-variant">{t.set.bgHint}</span>
+        {!backdrop && (
+          <span className="font-body text-body-sm italic text-on-surface-variant">{t.set.bgDefault}</span>
+        )}
+        <div className="flex flex-wrap items-center gap-gutter-sm">
+          <label
+            className={cn(
+              "inline-flex cursor-pointer items-center justify-center rounded-md border border-primary bg-primary px-gutter-md py-2 font-label text-label-md text-on-primary",
+              bgBusy && "pointer-events-none opacity-60",
+            )}
+          >
+            {t.set.bgUpload}
+            <input
+              type="file"
+              accept="image/webp,image/jpeg,image/png,image/avif"
+              className="hidden"
+              disabled={bgBusy}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) void uploadBackdrop(f);
+              }}
+            />
+          </label>
+          {backdrop && (
+            <button
+              type="button"
+              onClick={() => void resetBackdrop()}
+              disabled={bgBusy}
+              className="inline-flex items-center justify-center rounded-md border border-outline-variant px-gutter-md py-2 font-label text-label-md text-on-surface disabled:opacity-60"
+            >
+              {t.set.bgReset}
+            </button>
+          )}
         </div>
       </Card>
     </div>
