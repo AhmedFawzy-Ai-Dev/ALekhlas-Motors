@@ -124,22 +124,24 @@ export default function MotorcycleViewer3D({
     };
   }, []);
 
-  // Aim the orbit pivot at the grounded model's centre (updated once GLBModel reports it), so
-  // auto-rotate spins the bike in place on the floor rather than around the world origin.
+  // Aim the orbit pivot a little ABOVE the model's centre, so the bike sits in the lower part of
+  // the frame — standing on the showroom floor — instead of floating dead-centre. Auto-rotate
+  // still spins it in place around the vertical axis through its centre.
+  const pivotY = centerY + 0.34;
   useEffect(() => {
     const c = controlsRef.current;
     if (!c) return;
-    c.target.set(0, centerY, 0);
+    c.target.set(0, pivotY, 0);
     c.update();
-  }, [centerY]);
+  }, [pivotY]);
 
   const resetView = useCallback(() => {
     const c = controlsRef.current;
     if (!c) return;
     c.reset();
-    c.target.set(0, centerY, 0);
+    c.target.set(0, pivotY, 0);
     c.update();
-  }, [centerY]);
+  }, [pivotY]);
 
   return (
     <div
@@ -164,9 +166,9 @@ export default function MotorcycleViewer3D({
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: 1.05,
         }}
-        camera={{ position: [dist * 0.9, dist * 0.54, dist * 1.18], fov: 35 }}
+        camera={{ position: [dist * 0.72, dist * 0.42, dist * 0.92], fov: 35 }}
       >
-        <PerspectiveCamera makeDefault position={[dist * 0.9, dist * 0.54, dist * 1.18]} fov={35} />
+        <PerspectiveCamera makeDefault position={[dist * 0.72, dist * 0.42, dist * 0.92]} fov={35} />
 
         {/* Premium studio lighting — generated on-GPU, no external HDR download. */}
         <ambientLight intensity={0.35} />
