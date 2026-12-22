@@ -108,7 +108,7 @@ export function ProductImage({
             // Grounded cut-outs: contain + anchor to the floor, and leave breathing room around
             // the bike (scale down from its base) so it isn't zoomed in tight — the showroom
             // reads around it.
-            grounded ? "scale-[0.82] object-contain object-bottom origin-bottom" : "object-cover",
+            grounded ? "scale-[0.72] object-contain object-bottom origin-bottom" : "object-cover",
             loaded ? "opacity-100" : "opacity-0",
             imageClassName,
           )}
