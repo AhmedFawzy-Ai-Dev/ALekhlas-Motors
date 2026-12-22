@@ -30,7 +30,6 @@ export function MotorcycleViewer({
   const [colorId, setColorId] = useState(m.colors[0]?.id);
   const [angleId, setAngleId] = useState(m.angles[0]?.id ?? "front");
   const [zoom, setZoom] = useState(false);
-  const [activeHotspot, setActiveHotspot] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>("gallery");
   const [mode3d, setMode3d] = useState(false);
   const [webgl, setWebgl] = useState(false);
@@ -93,7 +92,6 @@ export function MotorcycleViewer({
   const video = useMemo(() => getWalkaroundVideo(m.brandId, m.slug), [m.brandId, m.slug]);
   const activeColor = m.colors.find((c) => c.id === colorId);
   const accent = activeColor?.hex && activeColor.hex !== "#FFFFFF" ? activeColor.hex : "#009FE3";
-  const hotspot = m.hotspots.find((h) => h.id === activeHotspot);
 
   // The interactive 3D model is shown first when available (no click required); the photo
   // thumbnails below switch the main viewport to a 2D detail shot, and the 3D viewer carries
@@ -158,36 +156,8 @@ export function MotorcycleViewer({
           </button>
         )}
 
-        {/* Interactive hotspots (gallery mode only) */}
-        {mode === "gallery" &&
-          m.hotspots.map((h) => (
-            <button
-              key={h.id}
-              type="button"
-              aria-label={lt(h.title, locale)}
-              aria-pressed={activeHotspot === h.id}
-              onClick={() => setActiveHotspot((cur) => (cur === h.id ? null : h.id))}
-              style={{ top: `${h.y}%`, left: `${h.x}%` }}
-              className={cn(
-                "absolute flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-pure-white shadow-md transition-transform duration-state-change hover:scale-110",
-                activeHotspot === h.id ? "bg-ice-blue" : "bg-accent",
-              )}
-            >
-              <span className="h-2 w-2 rounded-full bg-pure-white motion-safe:animate-ping" />
-              <span className="absolute h-2 w-2 rounded-full bg-pure-white" />
-            </button>
-          ))}
-
-        {/* Info pill */}
-        <div className="absolute bottom-4 ltr:left-4 rtl:right-4 max-w-[70%] rounded bg-midnight-navy/90 px-3 py-1.5 font-body text-body-sm text-on-dark-surface backdrop-blur-sm">
-          {hotspot ? (
-            <span>
-              <strong className="text-ice-blue">{lt(hotspot.title, locale)}:</strong> {lt(hotspot.detail, locale)}
-            </span>
-          ) : (
-            dict.details.hotspotHint
-          )}
-        </div>
+        {/* Component hotspots live only in the interactive 3D viewer now — the flat
+            gallery photo is kept clean (no overlay dots, no hint pill). */}
 
         {/* Zoom toggle */}
         <button
