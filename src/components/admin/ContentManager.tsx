@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Branch, Category, ColorOption, Locale, Motorcycle, SpecGroup, StockStatus, StoryChapter } from "@/types";
-import type { ContentOverrides, SiteSettings } from "@/lib/content";
+import type { ContentOverrides, SiteSettings, HomeSection } from "@/lib/content";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { cn } from "@/lib/cn";
 
@@ -19,6 +19,7 @@ interface ContentData {
   categories: Category[];
   brands: BrandRef[];
   settings: SiteSettings;
+  home: HomeSection[];
   overrides: ContentOverrides;
   strings: { en: Record<string, string>; ar: Record<string, string>; overrides: Partial<Record<Locale, Record<string, string>>> };
 }
@@ -33,8 +34,9 @@ const STATUS_LABEL: Record<StockStatus, { en: string; ar: string }> = {
 
 const DICT = {
   en: {
-    sub: { pricing: "Pricing & stock", models: "Models", featured: "Featured", brands: "Brands", branches: "Branches", categories: "Categories", settings: "Settings", text: "Site text" },
+    sub: { pricing: "Pricing & stock", models: "Models", featured: "Featured", home: "Home page", brands: "Brands", branches: "Branches", categories: "Categories", settings: "Settings", text: "Site text" },
     feat: { title: "Featured on the homepage", hint: "Choose which models appear in the homepage Featured section, and drag the order with the arrows.", none: "No featured models yet — add one from below.", others: "Other models", add: "Feature", remove: "Unfeature", up: "Move up", down: "Move down" },
+    homeT: { title: "Home-page sections", hint: "Show, hide and reorder the sections under the hero. The hero always stays at the top.", on: "Shown", off: "Hidden", up: "Move up", down: "Move down", save: "Save layout", sections: { categories: "Categories grid", brands: "Brand strip", featured: "Featured models", installment: "Installment banner", offers: "Offers & why us", wholesale: "Wholesale & branches" } },
     set: { title: "Contact & social", whatsapp: "WhatsApp number", whatsappHint: "International digits only, e.g. 201001234567. Drives every WhatsApp button.", social: "Social links", facebook: "Facebook URL", instagram: "Instagram URL", tiktok: "TikTok URL", youtube: "YouTube URL", socialHint: "Leave blank to hide an icon." },
     hint: "Edits here change the live website immediately. No code or rebuild needed.",
     locked: "Enter your admin token above to manage content.",
@@ -50,8 +52,9 @@ const DICT = {
     overridden: "overrides", clearAll: "Showing overridden only", onlyOverrides: "Only edited",
   },
   ar: {
-    sub: { pricing: "الأسعار والمخزون", models: "الموديلات", featured: "المميّزة", brands: "الماركات", branches: "الفروع", categories: "الفئات", settings: "الإعدادات", text: "نصوص الموقع" },
+    sub: { pricing: "الأسعار والمخزون", models: "الموديلات", featured: "المميّزة", home: "الصفحة الرئيسية", brands: "الماركات", branches: "الفروع", categories: "الفئات", settings: "الإعدادات", text: "نصوص الموقع" },
     feat: { title: "المميّزة في الصفحة الرئيسية", hint: "اختار الموديلات اللي تظهر في قسم المميّزة في الهوم، ورتّبها بالأسهم.", none: "مفيش موديلات مميّزة لسه — ضيف من تحت.", others: "باقي الموديلات", add: "تمييز", remove: "إلغاء التمييز", up: "تحريك لفوق", down: "تحريك لتحت" },
+    homeT: { title: "سكاشن الصفحة الرئيسية", hint: "اظهر، اخفي، ورتّب السكاشن اللي تحت الهيرو. الهيرو بيفضل دايمًا فوق.", on: "ظاهر", off: "مخفي", up: "تحريك لفوق", down: "تحريك لتحت", save: "حفظ الترتيب", sections: { categories: "شبكة الفئات", brands: "شريط الماركات", featured: "الموديلات المميّزة", installment: "بانر التقسيط", offers: "العروض وليه إحنا", wholesale: "الجملة والفروع" } },
     set: { title: "التواصل والسوشيال", whatsapp: "رقم الواتساب", whatsappHint: "أرقام دولية بس، مثال 201001234567. ده اللي بيتحكم في كل أزرار الواتساب.", social: "روابط السوشيال", facebook: "رابط فيسبوك", instagram: "رابط إنستجرام", tiktok: "رابط تيك توك", youtube: "رابط يوتيوب", socialHint: "سيبه فاضي عشان تخفي الأيقونة." },
     hint: "التعديلات هنا بتغيّر الموقع الحيّ فورًا. من غير كود ولا إعادة بناء.",
     locked: "اكتب توكن الأدمن فوق عشان تدير المحتوى.",
@@ -68,7 +71,7 @@ const DICT = {
   },
 } as const;
 
-type SubTab = "pricing" | "models" | "featured" | "brands" | "branches" | "categories" | "settings" | "text";
+type SubTab = "pricing" | "models" | "featured" | "home" | "brands" | "branches" | "categories" | "settings" | "text";
 
 export function ContentManager({
   token,
@@ -140,6 +143,7 @@ export function ContentManager({
     { id: "pricing", label: t.sub.pricing, icon: "CreditCard" },
     { id: "models", label: t.sub.models, icon: "Bike" },
     { id: "featured", label: t.sub.featured, icon: "Star" },
+    { id: "home", label: t.sub.home, icon: "Layers" },
     { id: "brands", label: t.sub.brands, icon: "Store" },
     { id: "branches", label: t.sub.branches, icon: "MapPin" },
     { id: "categories", label: t.sub.categories, icon: "Layers" },
@@ -182,6 +186,8 @@ export function ContentManager({
         <CategoriesEditor data={data} t={t} L={L} locale={locale} post={post} />
       ) : sub === "featured" ? (
         <FeaturedEditor data={data} t={t} locale={locale} post={post} />
+      ) : sub === "home" ? (
+        <HomeEditor data={data} t={t} post={post} />
       ) : sub === "settings" ? (
         <SettingsEditor data={data} t={t} post={post} />
       ) : (
@@ -1069,6 +1075,60 @@ function FeaturedEditor({ data, t, locale, post }: { data: ContentData; t: TT; l
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/* ----------------------------------------------------------------------- */
+/* Home-page layout (section visibility + order)                           */
+/* ----------------------------------------------------------------------- */
+
+function HomeEditor({ data, t, post }: { data: ContentData; t: TT; post: Post }) {
+  const [sections, setSections] = useState<HomeSection[]>(data.home);
+  const [busy, setBusy] = useState(false);
+
+  const move = (i: number, dir: -1 | 1) => {
+    const j = i + dir;
+    if (j < 0 || j >= sections.length) return;
+    const next = sections.slice();
+    [next[i], next[j]] = [next[j]!, next[i]!];
+    setSections(next);
+  };
+  const toggle = (i: number) =>
+    setSections((prev) => prev.map((s, k) => (k === i ? { ...s, enabled: !s.enabled } : s)));
+
+  const save = async () => {
+    setBusy(true);
+    await post({ action: "setHomeSections", sections });
+    setBusy(false);
+  };
+
+  return (
+    <div className="flex max-w-xl flex-col gap-gutter-md">
+      <div className="flex flex-col gap-1">
+        <h3 className="font-title text-title-sm text-on-surface">{t.homeT.title}</h3>
+        <p className="font-body text-body-sm text-on-surface-variant">{t.homeT.hint}</p>
+      </div>
+      <div className="flex flex-col gap-gutter-sm">
+        {sections.map((s, i) => (
+          <div key={s.id} className="flex items-center justify-between gap-gutter-sm rounded-md border border-outline-variant bg-surface p-gutter-sm">
+            <label className="flex cursor-pointer items-center gap-gutter-sm">
+              <input type="checkbox" checked={s.enabled} onChange={() => toggle(i)} />
+              <span className={cn("font-title text-body-md", s.enabled ? "text-on-surface" : "text-on-surface-variant line-through")}>
+                {t.homeT.sections[s.id]}
+              </span>
+              <span className="font-label text-label-sm text-on-surface-variant">{s.enabled ? t.homeT.on : t.homeT.off}</span>
+            </label>
+            <div className="flex items-center gap-gutter-xs">
+              <ArrowBtn label={t.homeT.up} disabled={i === 0} onClick={() => move(i, -1)} flip />
+              <ArrowBtn label={t.homeT.down} disabled={i === sections.length - 1} onClick={() => move(i, 1)} />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div>
+        <SaveBtn onClick={() => void save()} disabled={busy} label={t.homeT.save} />
+      </div>
     </div>
   );
 }

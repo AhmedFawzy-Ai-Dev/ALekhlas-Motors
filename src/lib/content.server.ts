@@ -18,6 +18,7 @@ import { getDictionary, type Dictionary } from "@/i18n/getDictionary";
 import {
   type ContentOverrides,
   type SiteSettings,
+  type HomeSection,
   CONTENT_VERSION,
   EMPTY_OVERRIDES,
   DEFAULT_SETTINGS,
@@ -26,6 +27,7 @@ import {
   mergeCategories,
   mergeBrands,
   mergeSettings,
+  mergeHomeSections,
   applyStringOverrides,
 } from "./content";
 
@@ -122,6 +124,10 @@ export async function getBrands(): Promise<Brand[]> {
 export async function getSettings(): Promise<SiteSettings> {
   const ov = await readOverrides();
   return mergeSettings(ov.settings);
+}
+export async function getHomeSections(): Promise<HomeSection[]> {
+  const ov = await readOverrides();
+  return mergeHomeSections(ov.home);
 }
 export async function getEffectiveDictionary(locale: Locale): Promise<Dictionary> {
   const ov = await readOverrides();
@@ -248,6 +254,12 @@ export const setSettings = (patch: Partial<SiteSettings>) =>
       ...patch,
       social: { ...DEFAULT_SETTINGS.social, ...(cur.social ?? {}), ...(patch.social ?? {}) },
     };
+  });
+
+/** Store the home-page layout (sanitized + reconciled against known sections). */
+export const setHomeSections = (sections: HomeSection[]) =>
+  mutate((ov) => {
+    ov.home = mergeHomeSections(sections);
   });
 
 /* ----------------------------------------------------------------------- */

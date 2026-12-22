@@ -41,6 +41,46 @@ export function mergeSettings(ov?: Partial<SiteSettings>): SiteSettings {
   };
 }
 
+/** The toggleable/reorderable sections of the home page (Hero is always first). */
+export type HomeSectionId = "categories" | "brands" | "featured" | "installment" | "offers" | "wholesale";
+
+export interface HomeSection {
+  id: HomeSectionId;
+  enabled: boolean;
+}
+
+/** Default home layout: every section on, in the original design order. */
+export const DEFAULT_HOME_SECTIONS: HomeSection[] = [
+  { id: "categories", enabled: true },
+  { id: "brands", enabled: true },
+  { id: "featured", enabled: true },
+  { id: "installment", enabled: true },
+  { id: "offers", enabled: true },
+  { id: "wholesale", enabled: true },
+];
+
+const HOME_SECTION_IDS = DEFAULT_HOME_SECTIONS.map((s) => s.id);
+
+/**
+ * Reconcile a stored home layout with the known sections: keep the stored order
+ * and enabled flags for known ids, drop unknown ones, and append any section the
+ * stored config is missing (so a newly added section appears by default).
+ */
+export function mergeHomeSections(ov?: HomeSection[]): HomeSection[] {
+  if (!ov || ov.length === 0) return DEFAULT_HOME_SECTIONS.map((s) => ({ ...s }));
+  const known = new Set<string>(HOME_SECTION_IDS);
+  const seen = new Set<string>();
+  const out: HomeSection[] = [];
+  for (const s of ov) {
+    if (known.has(s.id) && !seen.has(s.id)) {
+      out.push({ id: s.id, enabled: s.enabled !== false });
+      seen.add(s.id);
+    }
+  }
+  for (const d of DEFAULT_HOME_SECTIONS) if (!seen.has(d.id)) out.push({ ...d });
+  return out;
+}
+
 /** Overrides for one entity kind, keyed by the entity's id/slug. */
 export interface EntityOverride<T> {
   /** Field patches applied over the base (and over matching created) entity. */
@@ -61,6 +101,8 @@ export interface ContentOverrides {
   strings?: Partial<Record<Locale, Record<string, string>>>;
   /** Structured site settings (contact + social). */
   settings?: Partial<SiteSettings>;
+  /** Home-page section visibility + order (Hero excluded — always shown first). */
+  home?: HomeSection[];
 }
 
 export const EMPTY_OVERRIDES: ContentOverrides = { version: CONTENT_VERSION };

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { assertAdmin } from "@/lib/uploads.server";
 import { getDictionary } from "@/i18n/getDictionary";
 import { isLocale } from "@/i18n/config";
-import { flattenStrings } from "@/lib/content";
+import { flattenStrings, type HomeSection, type HomeSectionId } from "@/lib/content";
 import {
   readOverrides,
   getMotorcycles,
@@ -11,6 +11,8 @@ import {
   getBrands,
   getSettings,
   setSettings,
+  getHomeSections,
+  setHomeSections,
   patchMotorcycle,
   createMotorcycle,
   deleteMotorcycle,
@@ -59,13 +61,14 @@ async function refs(): Promise<Refs> {
 /** GET — token-gated: everything the admin content editor needs. */
 export async function GET(req: NextRequest) {
   if (!assertAdmin(req.headers.get("x-admin-token"))) return unauthorized();
-  const [overrides, motorcycles, branchList, categories, brandList, settings] = await Promise.all([
+  const [overrides, motorcycles, branchList, categories, brandList, settings, home] = await Promise.all([
     readOverrides(),
     getMotorcycles(),
     getBranches(),
     getCategories(),
     getBrands(),
     getSettings(),
+    getHomeSections(),
   ]);
   return NextResponse.json(
     {
@@ -75,6 +78,7 @@ export async function GET(req: NextRequest) {
       branches: branchList,
       categories,
       settings,
+      home,
       brands: brandList.map((b) => ({ id: b.id, name: b.name, partner: b.partner ?? false })),
       strings: {
         en: flattenStrings(getDictionary("en")),
@@ -181,6 +185,17 @@ export async function POST(req: NextRequest) {
       /* site settings */
       case "setSettings": {
         await setSettings(sanitizeSettings((body.settings ?? {}) as Record<string, unknown>));
+        return ok();
+      }
+
+      /* home-page layout */
+      case "setHomeSections": {
+        const raw = Array.isArray(body.sections) ? body.sections : [];
+        const sections: HomeSection[] = raw.map((s) => {
+          const o = (s ?? {}) as Record<string, unknown>;
+          return { id: String(o.id ?? "") as HomeSectionId, enabled: o.enabled !== false };
+        });
+        await setHomeSections(sections);
         return ok();
       }
 
