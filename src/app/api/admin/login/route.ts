@@ -1,31 +1,52 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
   checkCredentials,
-  createSessionValue,
-  ADMIN_SESSION_COOKIE,
-  sessionCookieOptions,
+  createOtpChallenge,
+  sendOtpEmail,
+  adminEmail,
+  ADMIN_OTP_COOKIE,
+  otpCookieOptions,
 } from "@/lib/admin-auth.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** POST { username, password } → set the signed admin session cookie on success. */
+/** Mask an email for display: a***@example.com */
+function maskEmail(email: string): string {
+  const [user, domain] = email.split("@");
+  if (!user || !domain) return email;
+  const head = user.slice(0, 1);
+  return `${head}${"*".repeat(Math.max(1, user.length - 1))}@${domain}`;
+}
+
+/**
+ * POST { email, password } → on valid credentials, email a one-time code and set
+ * a short-lived OTP-challenge cookie. The session is only granted once the code
+ * is confirmed at /api/admin/verify-otp.
+ */
 export async function POST(req: NextRequest) {
-  let body: { username?: unknown; password?: unknown };
+  let body: { email?: unknown; password?: unknown };
   try {
     body = (await req.json()) as typeof body;
   } catch {
     return NextResponse.json({ ok: false, error: "invalid json" }, { status: 400 });
   }
 
-  const username = typeof body.username === "string" ? body.username : "";
+  const email = typeof body.email === "string" ? body.email : "";
   const password = typeof body.password === "string" ? body.password : "";
 
-  if (!checkCredentials(username, password)) {
+  if (!checkCredentials(email, password)) {
     return NextResponse.json({ ok: false, error: "invalid credentials" }, { status: 401 });
   }
 
-  const res = NextResponse.json({ ok: true });
-  res.cookies.set(ADMIN_SESSION_COOKIE, createSessionValue(), sessionCookieOptions);
+  const { challengeId, code } = await createOtpChallenge();
+  try {
+    await sendOtpEmail(code);
+  } catch {
+    return NextResponse.json({ ok: false, error: "email send failed" }, { status: 502 });
+  }
+
+  const res = NextResponse.json({ ok: true, step: "otp", sentTo: maskEmail(adminEmail()) });
+  res.cookies.set(ADMIN_OTP_COOKIE, challengeId, otpCookieOptions);
   return res;
 }

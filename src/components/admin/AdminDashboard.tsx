@@ -172,16 +172,44 @@ export function AdminDashboard({
     return () => window.clearTimeout(id);
   }, [toast]);
 
+  // Step 1: email + password → a code is emailed. Returns the masked destination.
   const login = useCallback(
-    async (username: string, password: string): Promise<boolean> => {
+    async (email: string, password: string): Promise<{ ok: boolean; sentTo?: string }> => {
       setAuthBusy(true);
       try {
         const res = await fetch("/api/admin/login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username, password }),
+          body: JSON.stringify({ email, password }),
         });
-        if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { ok?: boolean; sentTo?: string };
+        if (!res.ok || !data.ok) {
+          setToast({ kind: "err", text: t.authError });
+          return { ok: false };
+        }
+        return { ok: true, sentTo: data.sentTo };
+      } catch {
+        setToast({ kind: "err", text: t.authError });
+        return { ok: false };
+      } finally {
+        setAuthBusy(false);
+      }
+    },
+    [t],
+  );
+
+  // Step 2: confirm the emailed code → establishes the session.
+  const verifyOtp = useCallback(
+    async (code: string): Promise<boolean> => {
+      setAuthBusy(true);
+      try {
+        const res = await fetch("/api/admin/verify-otp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code }),
+        });
+        const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+        if (!res.ok || !data.ok) {
           setToast({ kind: "err", text: t.authError });
           return false;
         }
@@ -196,6 +224,15 @@ export function AdminDashboard({
     },
     [t],
   );
+
+  const resendOtp = useCallback(async (): Promise<boolean> => {
+    try {
+      const res = await fetch("/api/admin/resend-otp", { method: "POST" });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }, []);
 
   const logout = useCallback(async () => {
     try {
@@ -503,7 +540,13 @@ export function AdminDashboard({
             {locale === "ar" ? "بيتم التحقق…" : "Checking…"}
           </p>
         ) : !authed ? (
-          <LoginForm busy={authBusy} locale={locale} onLogin={login} />
+          <LoginForm
+            busy={authBusy}
+            locale={locale}
+            onLogin={login}
+            onVerify={verifyOtp}
+            onResend={resendOtp}
+          />
         ) : (
           <>
             {/* Signed-in bar */}
@@ -733,42 +776,130 @@ export function AdminDashboard({
   );
 }
 
-/** Username + password login shown until the admin session is established. */
+/**
+ * Two-step admin login: email + password, then the one-time code emailed via
+ * Resend. The session is established only after the code is confirmed.
+ */
 function LoginForm({
   busy,
   locale,
   onLogin,
+  onVerify,
+  onResend,
 }: {
   busy: boolean;
   locale: string;
-  onLogin: (username: string, password: string) => Promise<boolean>;
+  onLogin: (email: string, password: string) => Promise<{ ok: boolean; sentTo?: string }>;
+  onVerify: (code: string) => Promise<boolean>;
+  onResend: () => Promise<boolean>;
 }) {
   const ar = locale === "ar";
-  const [username, setUsername] = useState("");
+  const [step, setStep] = useState<"credentials" | "otp">("credentials");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (busy) return;
-    const ok = await onLogin(username.trim(), password);
-    if (ok) setPassword("");
-  };
+  const [code, setCode] = useState("");
+  const [sentTo, setSentTo] = useState("");
+  const [resent, setResent] = useState(false);
 
   const field =
     "rounded border border-outline-variant bg-surface px-gutter-md py-2 font-body text-body-md text-on-surface outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/40";
 
+  const submitCreds = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    const r = await onLogin(email.trim(), password);
+    if (r.ok) {
+      setSentTo(r.sentTo ?? "");
+      setPassword("");
+      setCode("");
+      setStep("otp");
+    }
+  };
+
+  const submitCode = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    await onVerify(code.trim());
+  };
+
+  const resend = async () => {
+    const ok = await onResend();
+    if (ok) {
+      setResent(true);
+      window.setTimeout(() => setResent(false), 3000);
+    }
+  };
+
+  if (step === "otp") {
+    return (
+      <form
+        onSubmit={(e) => void submitCode(e)}
+        className="flex w-full max-w-sm flex-col gap-gutter-md rounded-md border border-outline-variant bg-surface-container p-gutter-lg"
+      >
+        <h2 className="font-title text-title-md text-on-surface">{ar ? "كود التحقق" : "Verification code"}</h2>
+        <p className="font-body text-body-sm text-on-surface-variant">
+          {ar ? "بعتنا كود على " : "We emailed a code to "}
+          <span className="font-mono text-on-surface">{sentTo}</span>
+          {ar ? ". اكتبه هنا." : ". Enter it below."}
+        </p>
+        <label className="flex flex-col gap-1">
+          <span className="font-label text-label-sm text-on-surface-variant">{ar ? "الكود" : "Code"}</span>
+          <input
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={6}
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+            className={cn(field, "text-center font-mono text-title-md tracking-[0.5em]")}
+            autoFocus
+          />
+        </label>
+        <button
+          type="submit"
+          disabled={busy || code.length < 6}
+          className="inline-flex items-center justify-center gap-1.5 rounded-md border border-primary bg-primary px-gutter-md py-2 font-label text-label-md text-on-primary disabled:opacity-50"
+        >
+          <Icon name="Check" className="h-4 w-4" />
+          {busy ? (ar ? "جاري التأكيد…" : "Verifying…") : ar ? "تأكيد الدخول" : "Verify & sign in"}
+        </button>
+        <div className="flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => {
+              setStep("credentials");
+              setCode("");
+            }}
+            className="font-label text-label-sm text-on-surface-variant hover:text-on-surface"
+          >
+            {ar ? "رجوع" : "Back"}
+          </button>
+          <button
+            type="button"
+            onClick={() => void resend()}
+            disabled={busy}
+            className="font-label text-label-sm text-primary hover:underline disabled:opacity-50"
+          >
+            {resent ? (ar ? "تم الإرسال ✓" : "Sent ✓") : ar ? "إعادة إرسال الكود" : "Resend code"}
+          </button>
+        </div>
+      </form>
+    );
+  }
+
   return (
     <form
-      onSubmit={(e) => void submit(e)}
+      onSubmit={(e) => void submitCreds(e)}
       className="flex w-full max-w-sm flex-col gap-gutter-md rounded-md border border-outline-variant bg-surface-container p-gutter-lg"
     >
       <h2 className="font-title text-title-md text-on-surface">{ar ? "تسجيل دخول الأدمن" : "Admin login"}</h2>
       <label className="flex flex-col gap-1">
-        <span className="font-label text-label-sm text-on-surface-variant">{ar ? "اسم المستخدم" : "Username"}</span>
+        <span className="font-label text-label-sm text-on-surface-variant">{ar ? "الإيميل" : "Email"}</span>
         <input
-          type="text"
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
+          type="email"
+          dir="ltr"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
           autoComplete="username"
           className={field}
         />
@@ -785,11 +916,11 @@ function LoginForm({
       </label>
       <button
         type="submit"
-        disabled={busy || !username || !password}
+        disabled={busy || !email || !password}
         className="inline-flex items-center justify-center gap-1.5 rounded-md border border-primary bg-primary px-gutter-md py-2 font-label text-label-md text-on-primary disabled:opacity-50"
       >
         <Icon name="Check" className="h-4 w-4" />
-        {busy ? (ar ? "جاري الدخول…" : "Signing in…") : ar ? "دخول" : "Sign in"}
+        {busy ? (ar ? "جاري الإرسال…" : "Sending code…") : ar ? "إرسال الكود" : "Send code"}
       </button>
     </form>
   );
