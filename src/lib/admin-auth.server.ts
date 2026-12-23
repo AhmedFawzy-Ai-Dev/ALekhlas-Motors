@@ -1,26 +1,27 @@
 /**
- * Server-only admin authentication: an email + password login with a one-time
- * code (OTP) emailed via Resend as a second factor. On success a signed, httpOnly
- * session cookie is issued (HMAC over its issue time — no database needed to
- * verify it).
+ * Server-only admin authentication: a plain email + password login that issues a
+ * signed, httpOnly session cookie (HMAC over its issue time — no database needed
+ * to verify it). A one-time code (OTP) emailed via Resend is used ONLY to reset /
+ * change the password (forgot-password), never on the normal login.
+ *
+ * The password can be changed from the app: a new password is stored HASHED
+ * (scrypt) in Supabase app_kv (else a local .data file) and takes precedence over
+ * the env var, so a change persists across redeploys. When no stored password
+ * exists, the env password (below) is used.
  *
  * Env (all optional in dev, with safe fallbacks):
  *   ADMIN_EMAIL          the admin's email — the login identifier AND where the
- *                        OTP is sent (default "admin@example.com" for dev)
- *   ADMIN_PASSWORD       (default: the ADMIN_TOKEN value)
+ *                        reset OTP is sent (default "admin@example.com" for dev)
+ *   ADMIN_PASSWORD       initial password (default: the ADMIN_TOKEN value)
  *   ADMIN_SESSION_SECRET signing secret (default: ADMIN_TOKEN)
  *   RESEND_API_KEY       Resend API key; when unset the code is logged to the
  *                        server console so local dev still works
  *   ADMIN_EMAIL_FROM     verified sender (default Resend's shared test sender)
- *
- * The OTP challenge is stored server-side (Supabase app_kv, else a local .data
- * file) with an expiry and an attempt limit, so the 6-digit code can't be
- * brute-forced. Only a hash of the code is stored.
  */
 import type { NextRequest } from "next/server";
 import { promises as fs } from "fs";
 import path from "path";
-import { createHmac, createHash, timingSafeEqual, randomBytes, randomInt } from "crypto";
+import { createHmac, createHash, timingSafeEqual, randomBytes, randomInt, scryptSync } from "crypto";
 import { adminToken, assertAdmin } from "./uploads.server";
 import { getSupabase } from "./supabase.server";
 
@@ -29,6 +30,10 @@ export const ADMIN_OTP_COOKIE = "alekhlas_admin_otp";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
 const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const OTP_MAX_ATTEMPTS = 5;
+
+/** Shared key/value table + local-fallback dir for OTP challenges and the stored password. */
+const OTP_TABLE = "app_kv";
+const DATA_DIR = path.join(process.cwd(), ".data");
 
 /* ----------------------------- signing / session ----------------------------- */
 
@@ -75,13 +80,25 @@ export function verifySessionValue(value: string | undefined | null): boolean {
 
 /* ------------------------------- credentials -------------------------------- */
 
-/** Configured admin email — the login identifier and OTP destination. */
+/** Configured admin email — the login identifier and reset-OTP destination. */
 export function adminEmail(): string {
   return process.env.ADMIN_EMAIL?.trim() || "admin@example.com";
 }
 
-/** Configured admin password (defaults to the ADMIN_TOKEN value). */
-function adminPassword(): string {
+/** Mask an email for display: a****@example.com */
+export function maskEmail(email: string): string {
+  const [user, domain] = email.split("@");
+  if (!user || !domain) return email;
+  return `${user.slice(0, 1)}${"*".repeat(Math.max(1, user.length - 1))}@${domain}`;
+}
+
+/** True when the supplied email matches the configured admin email (constant-time). */
+export function isAdminEmail(email: string): boolean {
+  return constantTimeEquals(email.trim().toLowerCase(), adminEmail().toLowerCase());
+}
+
+/** Initial/env admin password (defaults to the ADMIN_TOKEN value). */
+function envPassword(): string {
   return process.env.ADMIN_PASSWORD?.trim() || adminToken();
 }
 
@@ -92,10 +109,66 @@ function constantTimeEquals(a: string, b: string): boolean {
   return timingSafeEqual(ah, bh);
 }
 
-/** True when the supplied email + password match the configured credentials. */
-export function checkCredentials(email: string, password: string): boolean {
+/* --------------------------- stored (changeable) password --------------------------- */
+
+const PW_KV_KEY = "admin_auth:password";
+const AUTH_FILE = path.join(DATA_DIR, "admin-auth.json");
+
+/** Hash a password with scrypt + a random salt: "scrypt$<saltHex>$<hashHex>". */
+function hashPassword(password: string): string {
+  const salt = randomBytes(16);
+  const dk = scryptSync(password, salt, 32);
+  return `scrypt$${salt.toString("hex")}$${dk.toString("hex")}`;
+}
+
+/** Constant-time verify of a password against a stored scrypt hash. */
+function verifyPasswordHash(password: string, stored: string): boolean {
+  const [scheme, saltHex, hashHex] = stored.split("$");
+  if (scheme !== "scrypt" || !saltHex || !hashHex) return false;
+  const want = Buffer.from(hashHex, "hex");
+  const dk = scryptSync(password, Buffer.from(saltHex, "hex"), 32);
+  return dk.length === want.length && timingSafeEqual(dk, want);
+}
+
+async function getStoredPasswordHash(): Promise<string | null> {
+  const sb = getSupabase();
+  if (sb) {
+    const { data } = await sb.from(OTP_TABLE).select("data").eq("key", PW_KV_KEY).maybeSingle();
+    const value = data ? (data as { data: unknown }).data : null;
+    const hash = value && typeof value === "object" ? (value as { hash?: unknown }).hash : null;
+    return typeof hash === "string" ? hash : null;
+  }
+  try {
+    const raw = JSON.parse(await fs.readFile(AUTH_FILE, "utf8")) as { passwordHash?: unknown };
+    return typeof raw.passwordHash === "string" ? raw.passwordHash : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Persist a new admin password (stored hashed; survives redeploys). */
+export async function setPassword(newPassword: string): Promise<void> {
+  const hash = hashPassword(newPassword);
+  const sb = getSupabase();
+  if (sb) {
+    await sb.from(OTP_TABLE).upsert({ key: PW_KV_KEY, data: { hash }, updated_at: new Date().toISOString() });
+    return;
+  }
+  await fs.mkdir(DATA_DIR, { recursive: true });
+  await fs.writeFile(AUTH_FILE, JSON.stringify({ passwordHash: hash }), "utf8");
+}
+
+/** True when the password matches the stored hash, or (if none stored) the env password. */
+async function checkPassword(password: string): Promise<boolean> {
+  const stored = await getStoredPasswordHash();
+  if (stored) return verifyPasswordHash(password, stored);
+  return constantTimeEquals(password, envPassword());
+}
+
+/** True when the supplied email + password match the admin credentials. */
+export async function checkCredentials(email: string, password: string): Promise<boolean> {
   const okEmail = constantTimeEquals(email.trim().toLowerCase(), adminEmail().toLowerCase());
-  const okPass = constantTimeEquals(password, adminPassword());
+  const okPass = await checkPassword(password);
   return okEmail && okPass;
 }
 
@@ -104,8 +177,6 @@ export function checkCredentials(email: string, password: string): boolean {
 type OtpChallenge = { codeHash: string; expiresAt: number; attempts: number };
 
 const OTP_KV_PREFIX = "admin_otp:";
-const OTP_TABLE = "app_kv";
-const DATA_DIR = path.join(process.cwd(), ".data");
 const OTP_FILE = path.join(DATA_DIR, "admin-otp.json");
 
 /** Store only a keyed hash of the code, so a store leak never reveals it. */
@@ -199,7 +270,7 @@ export async function sendOtpEmail(code: string): Promise<void> {
 
   if (!apiKey) {
     // eslint-disable-next-line no-console
-    console.log(`[admin-otp] Resend not configured — login code for ${to}: ${code}`);
+    console.log(`[admin-otp] Resend not configured — password reset code for ${to}: ${code}`);
     return;
   }
 
@@ -209,12 +280,12 @@ export async function sendOtpEmail(code: string): Promise<void> {
     body: JSON.stringify({
       from,
       to: [to],
-      subject: "ALEKHLAS Motors — admin login code",
-      text: `Your admin login code is ${code}. It expires in 10 minutes. If you didn't try to sign in, ignore this email.`,
+      subject: "ALEKHLAS Motors — password reset code",
+      text: `Your ALEKHLAS Motors password reset code is ${code}. It expires in 10 minutes. If you didn't request this, ignore this email.`,
       html: `<div style="font-family:system-ui,Arial,sans-serif">
-        <p>Your ALEKHLAS Motors admin login code is:</p>
+        <p>Your ALEKHLAS Motors password reset code is:</p>
         <p style="font-size:28px;font-weight:700;letter-spacing:6px;margin:12px 0">${code}</p>
-        <p style="color:#666">It expires in 10 minutes. If you didn't try to sign in, you can ignore this email.</p>
+        <p style="color:#666">It expires in 10 minutes. If you didn't request a password change, you can ignore this email.</p>
       </div>`,
     }),
   });

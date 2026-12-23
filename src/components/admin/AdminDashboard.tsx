@@ -101,6 +101,7 @@ export function AdminDashboard({
   const [view, setView] = useState<"overview" | "content" | "leads" | "media">("overview");
   const [authed, setAuthed] = useState<boolean | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
+  const [showChangePw, setShowChangePw] = useState(false);
   const [index, setIndex] = useState<UploadsIndex>({});
   const [modelIndex, setModelIndex] = useState<ModelsIndex>({});
   const [adjustIndex, setAdjustIndex] = useState<ImageAdjustIndex>({});
@@ -172,15 +173,42 @@ export function AdminDashboard({
     return () => window.clearTimeout(id);
   }, [toast]);
 
-  // Step 1: email + password → a code is emailed. Returns the masked destination.
+  // Plain login: email + password → establishes the session.
   const login = useCallback(
-    async (email: string, password: string): Promise<{ ok: boolean; sentTo?: string }> => {
+    async (email: string, password: string): Promise<boolean> => {
       setAuthBusy(true);
       try {
         const res = await fetch("/api/admin/login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email, password }),
+        });
+        const data = (await res.json().catch(() => ({}))) as { ok?: boolean };
+        if (!res.ok || !data.ok) {
+          setToast({ kind: "err", text: t.authError });
+          return false;
+        }
+        setAuthed(true);
+        return true;
+      } catch {
+        setToast({ kind: "err", text: t.authError });
+        return false;
+      } finally {
+        setAuthBusy(false);
+      }
+    },
+    [t],
+  );
+
+  // Reset step 1: email a one-time code. `email` is ignored when already signed in.
+  const requestReset = useCallback(
+    async (email?: string): Promise<{ ok: boolean; sentTo?: string }> => {
+      setAuthBusy(true);
+      try {
+        const res = await fetch("/api/admin/request-reset", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(email ? { email } : {}),
         });
         const data = (await res.json().catch(() => ({}))) as { ok?: boolean; sentTo?: string };
         if (!res.ok || !data.ok) {
@@ -198,17 +226,17 @@ export function AdminDashboard({
     [t],
   );
 
-  // Step 2: confirm the emailed code → establishes the session.
-  const verifyOtp = useCallback(
-    async (code: string): Promise<boolean> => {
+  // Reset step 2: confirm code + set a new password → establishes the session.
+  const resetPassword = useCallback(
+    async (code: string, newPassword: string): Promise<boolean> => {
       setAuthBusy(true);
       try {
-        const res = await fetch("/api/admin/verify-otp", {
+        const res = await fetch("/api/admin/reset-password", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ code }),
+          body: JSON.stringify({ code, newPassword }),
         });
-        const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+        const data = (await res.json().catch(() => ({}))) as { ok?: boolean };
         if (!res.ok || !data.ok) {
           setToast({ kind: "err", text: t.authError });
           return false;
@@ -224,15 +252,6 @@ export function AdminDashboard({
     },
     [t],
   );
-
-  const resendOtp = useCallback(async (): Promise<boolean> => {
-    try {
-      const res = await fetch("/api/admin/resend-otp", { method: "POST" });
-      return res.ok;
-    } catch {
-      return false;
-    }
-  }, []);
 
   const logout = useCallback(async () => {
     try {
@@ -544,8 +563,8 @@ export function AdminDashboard({
             busy={authBusy}
             locale={locale}
             onLogin={login}
-            onVerify={verifyOtp}
-            onResend={resendOtp}
+            onRequestReset={requestReset}
+            onResetPassword={resetPassword}
           />
         ) : (
           <>
@@ -555,15 +574,38 @@ export function AdminDashboard({
                 <Icon name="Check" className="h-4 w-4 text-primary" />
                 {locale === "ar" ? "مسجّل دخول كأدمن" : "Signed in as admin"}
               </span>
-              <button
-                type="button"
-                onClick={() => void logout()}
-                className="inline-flex items-center gap-1.5 rounded border border-outline-variant px-gutter-md py-1.5 font-label text-label-sm text-on-surface-variant hover:border-warning"
-              >
-                <Icon name="X" className="h-3.5 w-3.5" />
-                {locale === "ar" ? "تسجيل خروج" : "Log out"}
-              </button>
+              <div className="flex items-center gap-gutter-sm">
+                <button
+                  type="button"
+                  onClick={() => setShowChangePw((v) => !v)}
+                  className="inline-flex items-center gap-1.5 rounded border border-outline-variant px-gutter-md py-1.5 font-label text-label-sm text-on-surface-variant hover:border-primary"
+                >
+                  <Icon name="SlidersHorizontal" className="h-3.5 w-3.5" />
+                  {locale === "ar" ? "تغيير الباسوورد" : "Change password"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void logout()}
+                  className="inline-flex items-center gap-1.5 rounded border border-outline-variant px-gutter-md py-1.5 font-label text-label-sm text-on-surface-variant hover:border-warning"
+                >
+                  <Icon name="X" className="h-3.5 w-3.5" />
+                  {locale === "ar" ? "تسجيل خروج" : "Log out"}
+                </button>
+              </div>
             </div>
+
+            {showChangePw ? (
+              <ChangePasswordPanel
+                busy={authBusy}
+                locale={locale}
+                onRequestReset={requestReset}
+                onResetPassword={resetPassword}
+                onDone={() => {
+                  setShowChangePw(false);
+                  setToast({ kind: "ok", text: locale === "ar" ? "اتغيّر الباسوورد ✓" : "Password changed ✓" });
+                }}
+              />
+            ) : null}
 
         {/* View tabs */}
         <div className="flex gap-gutter-xs rounded-md border border-outline-variant bg-surface-container p-1">
@@ -776,122 +818,201 @@ export function AdminDashboard({
   );
 }
 
+const FIELD_CLS =
+  "rounded border border-outline-variant bg-surface px-gutter-md py-2 font-body text-body-md text-on-surface outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/40";
+const BTN_CLS =
+  "inline-flex items-center justify-center gap-1.5 rounded-md border border-primary bg-primary px-gutter-md py-2 font-label text-label-md text-on-primary disabled:opacity-50";
+const MIN_PW = 8;
+
+/** Shared code + new-password step used by both the forgot-password and change-password flows. */
+function NewPasswordFields({
+  busy,
+  locale,
+  sentTo,
+  submitLabel,
+  onSubmit,
+  onResend,
+}: {
+  busy: boolean;
+  locale: string;
+  sentTo: string;
+  submitLabel: string;
+  onSubmit: (code: string, newPassword: string) => void | Promise<unknown>;
+  onResend: () => void | Promise<unknown>;
+}) {
+  const ar = locale === "ar";
+  const [code, setCode] = useState("");
+  const [pw, setPw] = useState("");
+  const [resent, setResent] = useState(false);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy || code.length < 6 || pw.length < MIN_PW) return;
+    await onSubmit(code.trim(), pw);
+  };
+
+  const resend = async () => {
+    await onResend();
+    setResent(true);
+    window.setTimeout(() => setResent(false), 3000);
+  };
+
+  return (
+    <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-gutter-md">
+      <p className="font-body text-body-sm text-on-surface-variant">
+        {ar ? "بعتنا كود على " : "We emailed a code to "}
+        <span className="font-mono text-on-surface" dir="ltr">
+          {sentTo}
+        </span>
+        {ar ? "." : "."}
+      </p>
+      <label className="flex flex-col gap-1">
+        <span className="font-label text-label-sm text-on-surface-variant">{ar ? "الكود" : "Code"}</span>
+        <input
+          type="text"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+          value={code}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+          className={cn(FIELD_CLS, "text-center font-mono text-title-md tracking-[0.5em]")}
+          autoFocus
+        />
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className="font-label text-label-sm text-on-surface-variant">
+          {ar ? "الباسوورد الجديد" : "New password"}
+        </span>
+        <input
+          type="password"
+          value={pw}
+          onChange={(e) => setPw(e.target.value)}
+          autoComplete="new-password"
+          className={FIELD_CLS}
+        />
+        <span className="font-label text-label-sm text-on-surface-variant/70">
+          {ar ? `${MIN_PW} حروف على الأقل` : `At least ${MIN_PW} characters`}
+        </span>
+      </label>
+      <button type="submit" disabled={busy || code.length < 6 || pw.length < MIN_PW} className={BTN_CLS}>
+        <Icon name="Check" className="h-4 w-4" />
+        {busy ? (ar ? "جاري الحفظ…" : "Saving…") : submitLabel}
+      </button>
+      <button
+        type="button"
+        onClick={() => void resend()}
+        disabled={busy}
+        className="self-end font-label text-label-sm text-primary hover:underline disabled:opacity-50"
+      >
+        {resent ? (ar ? "تم الإرسال ✓" : "Sent ✓") : ar ? "إعادة إرسال الكود" : "Resend code"}
+      </button>
+    </form>
+  );
+}
+
 /**
- * Two-step admin login: email + password, then the one-time code emailed via
- * Resend. The session is established only after the code is confirmed.
+ * Admin login: plain email + password. A "Forgot password?" link emails a one-time
+ * code and lets the admin set a new password (which then signs them in).
  */
 function LoginForm({
   busy,
   locale,
   onLogin,
-  onVerify,
-  onResend,
+  onRequestReset,
+  onResetPassword,
 }: {
   busy: boolean;
   locale: string;
-  onLogin: (email: string, password: string) => Promise<{ ok: boolean; sentTo?: string }>;
-  onVerify: (code: string) => Promise<boolean>;
-  onResend: () => Promise<boolean>;
+  onLogin: (email: string, password: string) => Promise<boolean>;
+  onRequestReset: (email?: string) => Promise<{ ok: boolean; sentTo?: string }>;
+  onResetPassword: (code: string, newPassword: string) => Promise<boolean>;
 }) {
   const ar = locale === "ar";
-  const [step, setStep] = useState<"credentials" | "otp">("credentials");
+  const [mode, setMode] = useState<"login" | "reset-email" | "reset-confirm">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [code, setCode] = useState("");
   const [sentTo, setSentTo] = useState("");
-  const [resent, setResent] = useState(false);
 
-  const field =
-    "rounded border border-outline-variant bg-surface px-gutter-md py-2 font-body text-body-md text-on-surface outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/40";
+  const card = "flex w-full max-w-sm flex-col gap-gutter-md rounded-md border border-outline-variant bg-surface-container p-gutter-lg";
 
-  const submitCreds = async (e: FormEvent) => {
+  const submitLogin = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    const r = await onLogin(email.trim(), password);
+    const ok = await onLogin(email.trim(), password);
+    if (ok) setPassword("");
+  };
+
+  const submitResetEmail = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    const r = await onRequestReset(email.trim());
     if (r.ok) {
       setSentTo(r.sentTo ?? "");
-      setPassword("");
-      setCode("");
-      setStep("otp");
+      setMode("reset-confirm");
     }
   };
 
-  const submitCode = async (e: FormEvent) => {
-    e.preventDefault();
-    if (busy) return;
-    await onVerify(code.trim());
-  };
-
-  const resend = async () => {
-    const ok = await onResend();
-    if (ok) {
-      setResent(true);
-      window.setTimeout(() => setResent(false), 3000);
-    }
-  };
-
-  if (step === "otp") {
+  if (mode === "reset-confirm") {
     return (
-      <form
-        onSubmit={(e) => void submitCode(e)}
-        className="flex w-full max-w-sm flex-col gap-gutter-md rounded-md border border-outline-variant bg-surface-container p-gutter-lg"
-      >
-        <h2 className="font-title text-title-md text-on-surface">{ar ? "كود التحقق" : "Verification code"}</h2>
+      <div className={card}>
+        <h2 className="font-title text-title-md text-on-surface">{ar ? "باسوورد جديد" : "New password"}</h2>
+        <NewPasswordFields
+          busy={busy}
+          locale={locale}
+          sentTo={sentTo}
+          submitLabel={ar ? "تثبيت الباسوورد والدخول" : "Set password & sign in"}
+          onSubmit={async (code, pw) => {
+            await onResetPassword(code, pw);
+          }}
+          onResend={() => onRequestReset(email.trim())}
+        />
+        <button
+          type="button"
+          onClick={() => setMode("login")}
+          className="self-start font-label text-label-sm text-on-surface-variant hover:text-on-surface"
+        >
+          {ar ? "رجوع لتسجيل الدخول" : "Back to login"}
+        </button>
+      </div>
+    );
+  }
+
+  if (mode === "reset-email") {
+    return (
+      <form onSubmit={(e) => void submitResetEmail(e)} className={card}>
+        <h2 className="font-title text-title-md text-on-surface">{ar ? "نسيت الباسوورد" : "Forgot password"}</h2>
         <p className="font-body text-body-sm text-on-surface-variant">
-          {ar ? "بعتنا كود على " : "We emailed a code to "}
-          <span className="font-mono text-on-surface">{sentTo}</span>
-          {ar ? ". اكتبه هنا." : ". Enter it below."}
+          {ar ? "اكتب إيميل الأدمن وهنبعتلك كود عشان تعمل باسوورد جديد." : "Enter the admin email and we'll send a code to set a new password."}
         </p>
         <label className="flex flex-col gap-1">
-          <span className="font-label text-label-sm text-on-surface-variant">{ar ? "الكود" : "Code"}</span>
+          <span className="font-label text-label-sm text-on-surface-variant">{ar ? "الإيميل" : "Email"}</span>
           <input
-            type="text"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={6}
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-            className={cn(field, "text-center font-mono text-title-md tracking-[0.5em]")}
+            type="email"
+            dir="ltr"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="username"
+            className={FIELD_CLS}
             autoFocus
           />
         </label>
-        <button
-          type="submit"
-          disabled={busy || code.length < 6}
-          className="inline-flex items-center justify-center gap-1.5 rounded-md border border-primary bg-primary px-gutter-md py-2 font-label text-label-md text-on-primary disabled:opacity-50"
-        >
+        <button type="submit" disabled={busy || !email} className={BTN_CLS}>
           <Icon name="Check" className="h-4 w-4" />
-          {busy ? (ar ? "جاري التأكيد…" : "Verifying…") : ar ? "تأكيد الدخول" : "Verify & sign in"}
+          {busy ? (ar ? "جاري الإرسال…" : "Sending…") : ar ? "ابعت الكود" : "Send code"}
         </button>
-        <div className="flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => {
-              setStep("credentials");
-              setCode("");
-            }}
-            className="font-label text-label-sm text-on-surface-variant hover:text-on-surface"
-          >
-            {ar ? "رجوع" : "Back"}
-          </button>
-          <button
-            type="button"
-            onClick={() => void resend()}
-            disabled={busy}
-            className="font-label text-label-sm text-primary hover:underline disabled:opacity-50"
-          >
-            {resent ? (ar ? "تم الإرسال ✓" : "Sent ✓") : ar ? "إعادة إرسال الكود" : "Resend code"}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setMode("login")}
+          className="self-start font-label text-label-sm text-on-surface-variant hover:text-on-surface"
+        >
+          {ar ? "رجوع" : "Back"}
+        </button>
       </form>
     );
   }
 
   return (
-    <form
-      onSubmit={(e) => void submitCreds(e)}
-      className="flex w-full max-w-sm flex-col gap-gutter-md rounded-md border border-outline-variant bg-surface-container p-gutter-lg"
-    >
+    <form onSubmit={(e) => void submitLogin(e)} className={card}>
       <h2 className="font-title text-title-md text-on-surface">{ar ? "تسجيل دخول الأدمن" : "Admin login"}</h2>
       <label className="flex flex-col gap-1">
         <span className="font-label text-label-sm text-on-surface-variant">{ar ? "الإيميل" : "Email"}</span>
@@ -901,7 +1022,7 @@ function LoginForm({
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           autoComplete="username"
-          className={field}
+          className={FIELD_CLS}
         />
       </label>
       <label className="flex flex-col gap-1">
@@ -911,18 +1032,77 @@ function LoginForm({
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           autoComplete="current-password"
-          className={field}
+          className={FIELD_CLS}
         />
       </label>
-      <button
-        type="submit"
-        disabled={busy || !email || !password}
-        className="inline-flex items-center justify-center gap-1.5 rounded-md border border-primary bg-primary px-gutter-md py-2 font-label text-label-md text-on-primary disabled:opacity-50"
-      >
+      <button type="submit" disabled={busy || !email || !password} className={BTN_CLS}>
         <Icon name="Check" className="h-4 w-4" />
-        {busy ? (ar ? "جاري الإرسال…" : "Sending code…") : ar ? "إرسال الكود" : "Send code"}
+        {busy ? (ar ? "جاري الدخول…" : "Signing in…") : ar ? "دخول" : "Sign in"}
+      </button>
+      <button
+        type="button"
+        onClick={() => setMode("reset-email")}
+        className="self-end font-label text-label-sm text-primary hover:underline"
+      >
+        {ar ? "نسيت الباسوورد؟" : "Forgot password?"}
       </button>
     </form>
+  );
+}
+
+/** In-dashboard change-password: emails a code, then sets a new password. */
+function ChangePasswordPanel({
+  busy,
+  locale,
+  onRequestReset,
+  onResetPassword,
+  onDone,
+}: {
+  busy: boolean;
+  locale: string;
+  onRequestReset: (email?: string) => Promise<{ ok: boolean; sentTo?: string }>;
+  onResetPassword: (code: string, newPassword: string) => Promise<boolean>;
+  onDone: () => void;
+}) {
+  const ar = locale === "ar";
+  const [stage, setStage] = useState<"idle" | "confirm">("idle");
+  const [sentTo, setSentTo] = useState("");
+
+  const sendCode = async () => {
+    const r = await onRequestReset();
+    if (r.ok) {
+      setSentTo(r.sentTo ?? "");
+      setStage("confirm");
+    }
+  };
+
+  return (
+    <div className="flex w-full max-w-sm flex-col gap-gutter-md rounded-md border border-outline-variant bg-surface-container p-gutter-lg">
+      <h3 className="font-title text-title-sm text-on-surface">{ar ? "تغيير الباسوورد" : "Change password"}</h3>
+      {stage === "idle" ? (
+        <>
+          <p className="font-body text-body-sm text-on-surface-variant">
+            {ar ? "هنبعتلك كود على إيميل الأدمن للتأكيد قبل ما تغيّر الباسوورد." : "We'll email a code to the admin address to confirm before changing the password."}
+          </p>
+          <button type="button" onClick={() => void sendCode()} disabled={busy} className={BTN_CLS}>
+            <Icon name="MessageCircle" className="h-4 w-4" />
+            {busy ? (ar ? "جاري الإرسال…" : "Sending…") : ar ? "ابعت الكود" : "Send code"}
+          </button>
+        </>
+      ) : (
+        <NewPasswordFields
+          busy={busy}
+          locale={locale}
+          sentTo={sentTo}
+          submitLabel={ar ? "حفظ الباسوورد الجديد" : "Save new password"}
+          onSubmit={async (code, pw) => {
+            const ok = await onResetPassword(code, pw);
+            if (ok) onDone();
+          }}
+          onResend={() => onRequestReset()}
+        />
+      )}
+    </div>
   );
 }
 
