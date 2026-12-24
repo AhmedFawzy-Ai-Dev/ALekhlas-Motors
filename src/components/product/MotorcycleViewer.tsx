@@ -204,7 +204,9 @@ export function MotorcycleViewer({
       </div>
       )}
 
-      {/* Photo thumbnails — click to show that detail shot */}
+      {/* Photo thumbnails — only for models with genuine multi-angle photography.
+          With a single image per colour, the colour configurator below is the switcher. */}
+      {m.angles.length > 1 && (
       <div className="grid grid-cols-4 gap-gutter-md">
         {m.angles.map((a) => (
           <button
@@ -236,6 +238,7 @@ export function MotorcycleViewer({
           </button>
         ))}
       </div>
+      )}
 
       {/* Color configurator */}
       <ColorConfigurator m={m} locale={locale} dict={dict} colorId={colorId} onSelect={setColorId} accent={accent} />

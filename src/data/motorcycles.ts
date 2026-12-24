@@ -7,11 +7,13 @@ import type { AngleView, ColorOption, Motorcycle } from "@/types";
  * cards, calculator, and storytelling components work for any brand/model.
  */
 
+// One photo per colour: a single canonical gallery image per colour. The showroom
+// sells each bike as one studio shot per colour, so the dashboard uploads one photo
+// per colour and the viewer switches the image by colour (no multi-angle tabs). The
+// id stays "side" so previously wired side-profile photos keep resolving. Models with
+// genuine multi-angle photography (e.g. Keeway Superlight) define their own angle list.
 export const STD_ANGLES: AngleView[] = [
-  { id: "front", label: { en: "Front 3/4", ar: "أمامي ٣/٤" } },
-  { id: "side", label: { en: "Side Profile", ar: "جانبي" } },
-  { id: "rear", label: { en: "Rear 3/4", ar: "خلفي ٣/٤" } },
-  { id: "cockpit", label: { en: "Cockpit", ar: "لوحة القيادة" } },
+  { id: "side", label: { en: "Photo", ar: "صورة" } },
 ];
 
 // Keeway Superlight ships with authentic detail photography, so it has its own angle
