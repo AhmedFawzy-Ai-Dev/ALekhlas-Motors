@@ -200,6 +200,92 @@ export const authentic3dManifest: Record<string, Model3DAsset> = {
       "3D model of the Dayun X-Road 200i, built from a clean studio reference photo and optimized for the web.",
     hotspots: [],
   },
+
+  // --- Batch generated from ALEKHLAS MOTORS showroom reference photography
+  // (background removed + isolated, image-to-3d), simplified and optimized for the web
+  // (meshopt geometry + 2K WebP PBR textures). Baked authentic materials, no recolour. ---
+
+  "benelli/benelli-vlm": {
+    src: "/models/benelli/benelli-vlm.glb",
+    compression: ["meshopt"],
+    paintMeshes: [],
+    bakedMaterials: true,
+    cameraDistance: 4.2,
+    credit: "3D model of the Benelli VLM, built from ALEKHLAS MOTORS reference photography and optimized for the web.",
+    hotspots: [],
+  },
+  "benelli/benelli-vlr": {
+    src: "/models/benelli/benelli-vlr.glb",
+    compression: ["meshopt"],
+    paintMeshes: [],
+    bakedMaterials: true,
+    cameraDistance: 4.2,
+    credit: "3D model of the Benelli VLR, built from ALEKHLAS MOTORS reference photography and optimized for the web.",
+    hotspots: [],
+  },
+  "haojiang/haojiang-nmax": {
+    src: "/models/haojiang/haojiang-nmax.glb",
+    compression: ["meshopt"],
+    paintMeshes: [],
+    bakedMaterials: true,
+    cameraDistance: 4.2,
+    credit: "3D model of the Haojiang N-Max, built from ALEKHLAS MOTORS reference photography and optimized for the web.",
+    hotspots: [],
+  },
+  "dayun/dayun-gy3": {
+    src: "/models/dayun/dayun-gy3.glb",
+    compression: ["meshopt"],
+    paintMeshes: [],
+    bakedMaterials: true,
+    cameraDistance: 4.2,
+    credit: "3D model of the Dayun GY3, built from ALEKHLAS MOTORS reference photography and optimized for the web.",
+    hotspots: [],
+  },
+  "keeway/keeway-voltaway": {
+    src: "/models/keeway/keeway-voltaway.glb",
+    compression: ["meshopt"],
+    paintMeshes: [],
+    bakedMaterials: true,
+    cameraDistance: 4.2,
+    credit: "3D model of the Keeway Voltaway, built from ALEKHLAS MOTORS reference photography and optimized for the web.",
+    hotspots: [],
+  },
+  "dayun/dayun-edv-max": {
+    src: "/models/dayun/dayun-edv-max.glb",
+    compression: ["meshopt"],
+    paintMeshes: [],
+    bakedMaterials: true,
+    cameraDistance: 4.2,
+    credit: "3D model of the Dayun EDV-Max, built from ALEKHLAS MOTORS reference photography and optimized for the web.",
+    hotspots: [],
+  },
+  "haojiang/haojiang-250tx": {
+    src: "/models/haojiang/haojiang-250tx.glb",
+    compression: ["meshopt"],
+    paintMeshes: [],
+    bakedMaterials: true,
+    cameraDistance: 4.2,
+    credit: "3D model of the Haojiang 250-TX, built from ALEKHLAS MOTORS reference photography and optimized for the web.",
+    hotspots: [],
+  },
+  "haojiang/haojiang-z250": {
+    src: "/models/haojiang/haojiang-z250.glb",
+    compression: ["meshopt"],
+    paintMeshes: [],
+    bakedMaterials: true,
+    cameraDistance: 4.2,
+    credit: "3D model of the Haojiang Z250, built from ALEKHLAS MOTORS reference photography and optimized for the web.",
+    hotspots: [],
+  },
+  "keeway/keeway-rkv": {
+    src: "/models/keeway/keeway-rkv.glb",
+    compression: ["meshopt"],
+    paintMeshes: [],
+    bakedMaterials: true,
+    cameraDistance: 4.2,
+    credit: "3D model of the Keeway RKV, built from ALEKHLAS MOTORS reference photography and optimized for the web.",
+    hotspots: [],
+  },
 };
 
 /**

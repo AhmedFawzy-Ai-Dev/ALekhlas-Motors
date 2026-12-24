@@ -35,6 +35,8 @@ yarn-error.log*
 !/public/products/keeway/
 !/public/products/morbidelli/
 !/public/products/dayun/
+!/public/products/benelli/
+!/public/products/haojiang/
 
 # design reference exports (source Stitch material, not part of the app)
 /_design-refs

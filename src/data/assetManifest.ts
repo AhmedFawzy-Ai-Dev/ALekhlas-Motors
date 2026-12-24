@@ -111,4 +111,71 @@ export const productManifest: Record<string, ModelAssetEntry> = {
       "dayun/dayun-xroad-200i/matte-black/side": "/products/dayun/dayun-xroad-200i/matte-black/side.webp",
     },
   },
+
+  // --- Batch from ALEKHLAS MOTORS showroom reference photography (background removed,
+  // isolated on white, letterboxed to landscape and shown full-frame). ---
+
+  "benelli/benelli-vlm": {
+    defaultColor: "matte-black",
+    defaultAngle: "side",
+    images: {
+      "benelli/benelli-vlm/matte-black/side": "/products/benelli/benelli-vlm/matte-black/side.webp",
+    },
+  },
+  "benelli/benelli-vlr": {
+    defaultColor: "red",
+    defaultAngle: "side",
+    images: {
+      "benelli/benelli-vlr/red/side": "/products/benelli/benelli-vlr/red/side.webp",
+    },
+  },
+  "haojiang/haojiang-nmax": {
+    defaultColor: "red",
+    defaultAngle: "side",
+    images: {
+      "haojiang/haojiang-nmax/red/side": "/products/haojiang/haojiang-nmax/red/side.webp",
+    },
+  },
+  "dayun/dayun-gy3": {
+    defaultColor: "pearl-white",
+    defaultAngle: "side",
+    images: {
+      "dayun/dayun-gy3/pearl-white/side": "/products/dayun/dayun-gy3/pearl-white/side.webp",
+    },
+  },
+  "keeway/keeway-voltaway": {
+    defaultColor: "red",
+    defaultAngle: "side",
+    images: {
+      "keeway/keeway-voltaway/red/side": "/products/keeway/keeway-voltaway/red/side.webp",
+    },
+  },
+  "dayun/dayun-edv-max": {
+    defaultColor: "pearl-white",
+    defaultAngle: "side",
+    images: {
+      "dayun/dayun-edv-max/pearl-white/side": "/products/dayun/dayun-edv-max/pearl-white/side.webp",
+    },
+  },
+  "haojiang/haojiang-250tx": {
+    defaultColor: "slate-grey",
+    defaultAngle: "side",
+    images: {
+      "haojiang/haojiang-250tx/slate-grey/side": "/products/haojiang/haojiang-250tx/slate-grey/side.webp",
+    },
+  },
+  "haojiang/haojiang-z250": {
+    defaultColor: "red",
+    defaultAngle: "side",
+    images: {
+      "haojiang/haojiang-z250/red/side": "/products/haojiang/haojiang-z250/red/side.webp",
+    },
+  },
+  "keeway/keeway-rkv": {
+    defaultColor: "matte-black",
+    defaultAngle: "side",
+    images: {
+      "keeway/keeway-rkv/matte-black/side": "/products/keeway/keeway-rkv/matte-black/side.webp",
+    },
+  },
 };
