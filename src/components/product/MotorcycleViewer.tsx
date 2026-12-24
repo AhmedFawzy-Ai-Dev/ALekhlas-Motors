@@ -83,11 +83,8 @@ export function MotorcycleViewer({
 
   const can3d = webgl && resolved3d.kind !== "none";
 
-  // Show the interactive 3D model first when it is available — no click required — unless
-  // the visitor has already chosen a 2D photo or exited the 3D view.
-  useEffect(() => {
-    if (can3d && !viewPicked.current) setMode3d(true);
-  }, [can3d]);
+  // The page opens on the photo gallery; the interactive 3D model is opened on demand
+  // via the "Explore in 3D" button (shown when a 3D asset is available).
 
   const sequence = useMemo(() => get360Sequence(m.brandId, m.slug, colorId), [m.brandId, m.slug, colorId]);
   const video = useMemo(() => getWalkaroundVideo(m.brandId, m.slug), [m.brandId, m.slug]);
