@@ -16,12 +16,12 @@ export interface FinancePartner {
 }
 
 export const financePartners: FinancePartner[] = [
-  { id: "valu", name: { en: "ValU", ar: "فاليو" }, accent: "#7A2E8E" },
-  { id: "contact", name: { en: "Contact", ar: "كونتكت" }, accent: "#E2231A" },
-  { id: "aman", name: { en: "Aman", ar: "أمان" }, accent: "#F7941D" },
-  { id: "souhoola", name: { en: "Souhoola", ar: "سهولة" }, accent: "#00A651" },
-  { id: "mylo", name: { en: "Mylo", ar: "مايلو" }, accent: "#13B6A8" },
-  { id: "seven", name: { en: "Seven", ar: "سيفن" }, accent: "#B8860B" },
-  { id: "halla", name: { en: "Halla", ar: "حالا" }, accent: "#0EA5E9" },
-  { id: "clever", name: { en: "Clever", ar: "كليفر" }, accent: "#8B5CF6" },
+  { id: "valu", name: { en: "ValU", ar: "فاليو" }, accent: "#7A2E8E", logo: "/partners/valu.svg" },
+  { id: "contact", name: { en: "Contact", ar: "كونتكت" }, accent: "#E2231A", logo: "/partners/contact.svg" },
+  { id: "aman", name: { en: "Aman", ar: "أمان" }, accent: "#F58220", logo: "/partners/aman.svg" },
+  { id: "souhoola", name: { en: "Souhoola", ar: "سهولة" }, accent: "#0EA5A4", logo: "/partners/souhoola.svg" },
+  { id: "mylo", name: { en: "Mylo", ar: "مايلو" }, accent: "#12B5A5", logo: "/partners/mylo.svg" },
+  { id: "seven", name: { en: "Seven", ar: "سيفن" }, accent: "#B8860B", logo: "/partners/seven.svg" },
+  { id: "halla", name: { en: "Halla", ar: "حالا" }, accent: "#E11D74", logo: "/partners/halla.svg" },
+  { id: "clever", name: { en: "Clever", ar: "كليفر" }, accent: "#7C3AED", logo: "/partners/clever.svg" },
 ];

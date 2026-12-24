@@ -54,12 +54,13 @@ export function FinancePartners({ locale, dict }: { locale: Locale; dict: Dictio
               <Icon name="CreditCard" className="h-6 w-6 shrink-0 text-primary" />
               <h3 className="font-title text-title-md text-on-surface">{t.banksTitle}</h3>
             </div>
-            <span
-              className="w-fit rounded border border-outline-variant px-3 py-1.5 font-display text-title-md"
-              style={{ color: "#1A1F71" }}
-            >
-              {t.banksName}
-            </span>
+            <div className="flex items-center gap-gutter-md">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/partners/visa.svg" alt="Visa" className="h-8 w-auto" />
+              <span className="rounded border border-outline-variant px-3 py-1.5 font-title text-title-md text-on-surface">
+                {t.banksName}
+              </span>
+            </div>
             <p className="font-body text-body-sm text-on-surface-variant">{t.banksNote}</p>
           </div>
 
