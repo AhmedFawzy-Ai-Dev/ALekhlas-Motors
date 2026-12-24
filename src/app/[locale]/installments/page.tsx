@@ -5,6 +5,7 @@ import { isLocale } from "@/i18n/config";
 import { getEffectiveDictionary, getMotorcycles, getBranches } from "@/lib/content.server";
 import { buildPageMetadata } from "@/lib/seo";
 import { InstallmentCalculator } from "@/components/calculator/InstallmentCalculator";
+import { FinancePartners } from "@/components/calculator/FinancePartners";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +44,8 @@ export default async function InstallmentsPage({
       </section>
 
       <InstallmentCalculator locale={locale} dict={dict} initialModel={initialModel} motorcycles={motorcycles} branches={branches} />
+
+      <FinancePartners locale={locale} dict={dict} />
     </>
   );
 }

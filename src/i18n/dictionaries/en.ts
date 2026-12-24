@@ -252,9 +252,25 @@ const en = {
     forMonths: "For {n} months (Subject to financing policy)",
     cashPrice: "Vehicle Cash Price (Indicative)",
     down: "Down Payment",
-    principal: "Financed Principal",
+    principal: "Financed Balance",
+    officeMarkup: "Installment Office Markup ({n}%)",
+    totalPayable: "Total Payable (Indicative)",
     requestQuote: "Request Installment Quotation",
     confirmWhatsapp: "Confirm Terms on WhatsApp",
+  },
+  partners: {
+    eyebrow: "Approved Financing",
+    title: "Installment Partners We Work With",
+    subtitle:
+      "Split the price of your motorcycle through any of our approved financing partners — plus all banks for Visa purchases. The showroom office also finances in-house from a 20% down payment.",
+    bnplTitle: "Approved Installment Companies",
+    banksTitle: "Banks & Visa",
+    banksName: "All Banks",
+    banksNote: "All banks accepted for Visa purchase installments.",
+    showroomTitle: "In-Showroom Installment Office",
+    showroomNote:
+      "Our showroom office finances the balance after a minimum 20% down payment, with a term-based markup: 20% over 6 months, 40% over a year, 60% over 18 months, 80% over 2 years.",
+    disclaimer: "Logos belong to their respective owners. Partner availability and terms are subject to each provider's approval.",
   },
   inquiry: {
     title: "Request a Quotation",

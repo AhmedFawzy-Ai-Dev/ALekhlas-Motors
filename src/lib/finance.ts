@@ -1,41 +1,52 @@
 /**
- * Configurable financing rules.
+ * Configurable financing rules for the in-showroom installment office.
  *
  * IMPORTANT: These are INDICATIVE planning estimates only — not real interest
  * rates, fees, or financing offers. The dealership's actual policies, down-payment
- * terms, and approval criteria govern any real quotation. The single "flat factor"
- * mirrors the original approved calculator (principal * factor / term) and is kept
- * as one editable constant so the business can adjust it without touching UI code.
+ * terms, and approval criteria govern any real quotation.
+ *
+ * Business rule (ALEKHLAS showroom office): the office finances the balance after
+ * the down payment and adds a term-based markup — 20% over 6 months, 40% over a
+ * year, 60% over a year and a half, 80% over two years (i.e. ~40% a year). The
+ * minimum down payment is 20% of the cash price. All of it is editable here
+ * without touching UI code.
  */
 export interface FinanceConfig {
   /** allowed repayment terms in months */
   terms: number[];
   /** default selected term */
   defaultTerm: number;
-  /** down-payment percentage bounds + step */
+  /** down-payment percentage bounds + step (min = the office's minimum down payment) */
   downPayment: { min: number; max: number; step: number; default: number };
   /**
-   * Flat cost factor applied to the financed principal before dividing by term.
-   * 1.0 = no markup. Matches the approved reference calculator (1.23).
-   * This is a placeholder business rule, not a published rate.
+   * The installment office's markup percentage per term, applied to the financed
+   * principal (cash price − down payment). e.g. { 12: 40 } adds 40% over a year.
+   * A placeholder business rule, not a published rate.
    */
-  flatFactor: number;
+  termMarkupPct: Record<number, number>;
 }
 
 export const financeConfig: FinanceConfig = {
   terms: [6, 12, 18, 24],
   defaultTerm: 24,
-  downPayment: { min: 20, max: 60, step: 5, default: 30 },
-  flatFactor: 1.23,
+  downPayment: { min: 20, max: 60, step: 5, default: 20 },
+  termMarkupPct: { 6: 20, 12: 40, 18: 60, 24: 80 },
 };
 
 export interface InstallmentBreakdown {
   cashPrice: number;
   downPaymentPct: number;
   downPayment: number;
+  /** financed balance before the office markup */
   principal: number;
   term: number;
+  /** office markup % for the chosen term */
+  markupPct: number;
+  /** financed balance after the markup (what is split over the term) */
+  financedTotal: number;
   monthly: number;
+  /** total the customer pays overall: down payment + financed total */
+  totalPayable: number;
 }
 
 export function calculateInstallment(
@@ -47,13 +58,19 @@ export function calculateInstallment(
   const safeTerm = term > 0 ? term : config.defaultTerm;
   const downPayment = Math.round(cashPrice * (downPaymentPct / 100));
   const principal = cashPrice - downPayment;
-  const monthly = Math.round((principal * config.flatFactor) / safeTerm);
+  const markupPct = config.termMarkupPct[safeTerm] ?? 0;
+  const financedTotal = Math.round(principal * (1 + markupPct / 100));
+  const monthly = Math.round(financedTotal / safeTerm);
+  const totalPayable = downPayment + financedTotal;
   return {
     cashPrice,
     downPaymentPct,
     downPayment,
     principal,
     term: safeTerm,
+    markupPct,
+    financedTotal,
     monthly,
+    totalPayable,
   };
 }

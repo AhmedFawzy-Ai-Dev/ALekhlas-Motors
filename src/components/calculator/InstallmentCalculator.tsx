@@ -142,6 +142,11 @@ export function InstallmentCalculator({
             <SummaryRow label={dict.calculator.cashPrice} value={formatEGP(result.cashPrice, locale)} />
             <SummaryRow label={dict.calculator.down} value={formatEGP(result.downPayment, locale)} />
             <SummaryRow label={dict.calculator.principal} value={formatEGP(result.principal, locale)} />
+            <SummaryRow
+              label={interpolate(dict.calculator.officeMarkup, { n: result.markupPct })}
+              value={`+ ${formatEGP(result.financedTotal - result.principal, locale)}`}
+            />
+            <SummaryRow label={dict.calculator.totalPayable} value={formatEGP(result.totalPayable, locale)} />
           </div>
 
           <div className="flex flex-col gap-gutter-sm pt-2">
