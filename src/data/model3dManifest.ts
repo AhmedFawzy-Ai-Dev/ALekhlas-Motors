@@ -125,6 +125,21 @@ export const authentic3dManifest: Record<string, Model3DAsset> = {
       },
     ],
   },
+
+  // Dayun D-MAX PRO 200 — generated from a clean studio reference photo (image-to-3d,
+  // matte-black maxi-scooter), simplified to ~230k triangles and optimized for the web
+  // (meshopt geometry + 2K WebP PBR textures, ~2.6 MB). Baked authentic materials are shown
+  // as-is, so paintMeshes is empty and bakedMaterials is true (the viewer never recolours it).
+  "dayun/dayun-dmax-pro-200": {
+    src: "/models/dayun/dmax-pro-200.glb",
+    compression: ["meshopt"],
+    paintMeshes: [],
+    bakedMaterials: true,
+    cameraDistance: 4.2,
+    credit:
+      "3D model of the Dayun D-MAX PRO 200, built from ALEKHLAS MOTORS reference photography and optimized for the web.",
+    hotspots: [],
+  },
 };
 
 /**

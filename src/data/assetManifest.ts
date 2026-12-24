@@ -64,4 +64,14 @@ export const productManifest: Record<string, ModelAssetEntry> = {
       "keeway/keeway-superlight/gloss-black/wheel": "/products/keeway/keeway-superlight/gloss-black/wheel.webp",
     },
   },
+
+  // Dayun D-MAX PRO 200 — clean white-background studio photo of the maxi-scooter
+  // (matte black), shown full-frame (object-cover).
+  "dayun/dayun-dmax-pro-200": {
+    defaultColor: "matte-black",
+    defaultAngle: "side",
+    images: {
+      "dayun/dayun-dmax-pro-200/matte-black/side": "/products/dayun/dayun-dmax-pro-200/matte-black/side.webp",
+    },
+  },
 };
