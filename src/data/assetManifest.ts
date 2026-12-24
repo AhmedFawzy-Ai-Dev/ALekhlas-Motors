@@ -74,4 +74,41 @@ export const productManifest: Record<string, ModelAssetEntry> = {
       "dayun/dayun-dmax-pro-200/matte-black/side": "/products/dayun/dayun-dmax-pro-200/matte-black/side.webp",
     },
   },
+
+  // Keeway Now 50 — clean white-background studio side profile (yellow), shown full-frame.
+  "keeway/keeway-now-50": {
+    defaultColor: "sun-yellow",
+    defaultAngle: "side",
+    images: {
+      "keeway/keeway-now-50/sun-yellow/side": "/products/keeway/keeway-now-50/sun-yellow/side.webp",
+    },
+  },
+
+  // Keeway XDV — clean white-background studio side profile (matte black), shown full-frame.
+  "keeway/keeway-xdv": {
+    defaultColor: "matte-black",
+    defaultAngle: "side",
+    images: {
+      "keeway/keeway-xdv/matte-black/side": "/products/keeway/keeway-xdv/matte-black/side.webp",
+    },
+  },
+
+  // Dayun Apollo 200i — clean white-background studio side profile (matte black), shown full-frame.
+  "dayun/dayun-apollo-200i": {
+    defaultColor: "matte-black",
+    defaultAngle: "side",
+    images: {
+      "dayun/dayun-apollo-200i/matte-black/side": "/products/dayun/dayun-apollo-200i/matte-black/side.webp",
+    },
+  },
+
+  // Dayun X-Road 200i — clean white-background studio 3/4 (matte black), letterboxed to
+  // landscape and shown full-frame.
+  "dayun/dayun-xroad-200i": {
+    defaultColor: "matte-black",
+    defaultAngle: "side",
+    images: {
+      "dayun/dayun-xroad-200i/matte-black/side": "/products/dayun/dayun-xroad-200i/matte-black/side.webp",
+    },
+  },
 };

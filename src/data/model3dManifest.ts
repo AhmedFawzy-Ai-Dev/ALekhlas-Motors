@@ -140,6 +140,66 @@ export const authentic3dManifest: Record<string, Model3DAsset> = {
       "3D model of the Dayun D-MAX PRO 200, built from ALEKHLAS MOTORS reference photography and optimized for the web.",
     hotspots: [],
   },
+
+  // Keeway Now 50 — generated from a clean studio reference photo (image-to-3d, yellow
+  // retro scooter), simplified to ~235k triangles and optimized for the web (meshopt
+  // geometry + 2K WebP PBR textures, ~2.5 MB). Baked authentic materials are shown as-is,
+  // so paintMeshes is empty and bakedMaterials is true (the viewer never recolours it).
+  "keeway/keeway-now-50": {
+    src: "/models/keeway/keeway-now-50.glb",
+    compression: ["meshopt"],
+    paintMeshes: [],
+    bakedMaterials: true,
+    cameraDistance: 4.2,
+    credit:
+      "3D model of the Keeway Now 50, built from a clean studio reference photo and optimized for the web.",
+    hotspots: [],
+  },
+
+  // Keeway XDV — generated from a clean studio reference photo (image-to-3d, black/grey
+  // adventure maxi-scooter), simplified to ~335k triangles and optimized for the web
+  // (meshopt geometry + 2K WebP PBR textures, ~3.4 MB). Baked authentic materials are shown
+  // as-is, so paintMeshes is empty and bakedMaterials is true.
+  "keeway/keeway-xdv": {
+    src: "/models/keeway/keeway-xdv.glb",
+    compression: ["meshopt"],
+    paintMeshes: [],
+    bakedMaterials: true,
+    cameraDistance: 4.2,
+    credit:
+      "3D model of the Keeway XDV, built from a clean studio reference photo and optimized for the web.",
+    hotspots: [],
+  },
+
+  // Dayun Apollo 200i — generated from a clean studio reference photo (image-to-3d,
+  // black/white maxi-scooter), simplified to ~270k triangles and optimized for the web
+  // (meshopt geometry + 2K WebP PBR textures, ~2.7 MB). Baked authentic materials are shown
+  // as-is, so paintMeshes is empty and bakedMaterials is true.
+  "dayun/dayun-apollo-200i": {
+    src: "/models/dayun/dayun-apollo-200i.glb",
+    compression: ["meshopt"],
+    paintMeshes: [],
+    bakedMaterials: true,
+    cameraDistance: 4.2,
+    credit:
+      "3D model of the Dayun Apollo 200i, built from a clean studio reference photo and optimized for the web.",
+    hotspots: [],
+  },
+
+  // Dayun X-Road 200i — generated from a clean studio reference photo (image-to-3d, black
+  // adventure maxi-scooter), simplified to ~235k triangles and optimized for the web
+  // (meshopt geometry + 2K WebP PBR textures, ~2.6 MB). Baked authentic materials are shown
+  // as-is, so paintMeshes is empty and bakedMaterials is true.
+  "dayun/dayun-xroad-200i": {
+    src: "/models/dayun/dayun-xroad-200i.glb",
+    compression: ["meshopt"],
+    paintMeshes: [],
+    bakedMaterials: true,
+    cameraDistance: 4.2,
+    credit:
+      "3D model of the Dayun X-Road 200i, built from a clean studio reference photo and optimized for the web.",
+    hotspots: [],
+  },
 };
 
 /**
