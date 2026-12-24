@@ -37,6 +37,7 @@ const C = {
   slateGrey: { id: "slate-grey", name: { en: "Slate Grey", ar: "رمادي" }, hex: "#5B6B82" },
   electricBlue: { id: "electric-blue", name: { en: "Electric Blue", ar: "أزرق كهربائي" }, hex: "#009FE3" },
   pearlWhite: { id: "pearl-white", name: { en: "Pearl White", ar: "أبيض لؤلؤي" }, hex: "#FFFFFF", border: true },
+  racingRed: { id: "racing-red", name: { en: "Rosso Corsa", ar: "أحمر سباق" }, hex: "#C8102E" },
 } satisfies Record<string, ColorOption>;
 
 function engineGroup(displacement: string, cooling: string, transmission: string) {
@@ -366,6 +367,48 @@ export const motorcycles: Motorcycle[] = [
       STORY_LIBRARY.dashboard("Digital TFT cluster with trip data (indicative).", "شاشة TFT رقمية ببيانات الرحلة (استرشادي)."),
     ],
     availability: fullAvailability,
+  },
+  {
+    slug: "morbidelli-nz250",
+    brandId: "morbidelli",
+    name: "Morbidelli NZ250",
+    category: "naked",
+    engineCc: 250,
+    engineLabel: { en: "Naked & Street", ar: "نيكد وستريت" },
+    cashPriceEGP: 139000,
+    monthlyEstimateEGP: 4990,
+    status: "new-arrival",
+    featured: true,
+    popularity: 84,
+    releasedAt: "2026-12-24",
+    tagline: {
+      en: "Italian-styled 250 naked built for confident urban riding.",
+      ar: "ناكد ٢٥٠ بتصميم إيطالي لقيادة واثقة في المدينة.",
+    },
+    colors: [C.racingRed, C.matteBlack],
+    angles: STD_ANGLES,
+    hotspots: [
+      { id: "led", x: 26, y: 33, icon: "Lightbulb", title: { en: "Full LED Lighting", ar: "إضاءة LED كاملة" }, detail: { en: "Full-LED headlamp signature (Placeholder spec).", ar: "بصمة إضاءة LED كاملة (مواصفة مبدئية)." } },
+      { id: "engine", x: 48, y: 59, icon: "Cog", title: { en: "249cc DOHC Single", ar: "محرك ٢٤٩ DOHC" }, detail: { en: "249cc single-cylinder DOHC, fuel injection (Placeholder spec).", ar: "أسطوانة واحدة ٢٤٩ DOHC بحقن وقود (مواصفة مبدئية)." } },
+      { id: "fork", x: 30, y: 70, icon: "Disc", title: { en: "Inverted Fork & ABS", ar: "شوكة مقلوبة و ABS" }, detail: { en: "Inverted front fork with front disc ABS (Placeholder spec).", ar: "شوكة أمامية مقلوبة مع فرامل قرصية ABS (مواصفة مبدئية)." } },
+      { id: "cluster", x: 34, y: 33, icon: "Gauge", title: { en: "Digital Cluster", ar: "عدادات رقمية" }, detail: { en: "Full digital LCD cluster (Placeholder spec).", ar: "عدادات LCD رقمية كاملة (مواصفة مبدئية)." } },
+    ],
+    specGroups: [
+      engineGroup("249cc DOHC (Placeholder)", "Liquid-Cooled (Placeholder)", "6-Speed Manual"),
+      chassisGroup("Hydraulic Disc + ABS", "Hydraulic Disc", "Full LED"),
+      dimsGroup("13 L (Placeholder)", "138 kg (Placeholder)", "Full Digital LCD"),
+    ],
+    story: [
+      STORY_LIBRARY.engine("A 249cc DOHC single with fuel injection tuned for lively urban response (indicative).", "محرك ٢٤٩ DOHC أحادي بحقن وقود لاستجابة حيوية في المدينة (استرشادي)."),
+      STORY_LIBRARY.bodywork("Italian-inspired naked bodywork with an aggressive, compact stance (indicative).", "هيكل ناكد مستوحى من التصميم الإيطالي بوضعية حادة ومدمجة (استرشادي)."),
+      STORY_LIBRARY.brakes("Inverted front fork with disc ABS for confident city braking (indicative).", "شوكة أمامية مقلوبة مع فرامل قرصية ABS لفرملة واثقة في المدينة (استرشادي)."),
+      STORY_LIBRARY.lighting("A full-LED lighting signature front to rear (indicative).", "بصمة إضاءة LED كاملة من الأمام للخلف (استرشادي)."),
+    ],
+    availability: [
+      { branchId: "nasr-city", status: "new-arrival" },
+      { branchId: "giza", status: "in-stock" },
+      { branchId: "alexandria", status: "limited" },
+    ],
   },
 ];
 

@@ -21,6 +21,21 @@ import type { Model3DAsset } from "@/types";
 
 /** Authentic, accurate, model-specific GLBs. Keyed by `${brandId}/${modelSlug}`. */
 export const authentic3dManifest: Record<string, Model3DAsset> = {
+  // Morbidelli NZ250 — interactive 3D model of the naked street bike, optimized for the
+  // web (meshopt geometry + 2K WebP PBR textures, ~1.6 MB) from a single fused, textured
+  // GLB. Baked authentic materials are shown as-is, so paintMeshes is empty and
+  // bakedMaterials is true (the viewer never recolours it).
+  "morbidelli/morbidelli-nz250": {
+    src: "/models/morbidelli/nz250.glb",
+    compression: ["meshopt"],
+    paintMeshes: [],
+    bakedMaterials: true,
+    cameraDistance: 4.2,
+    credit:
+      "3D model of the Morbidelli NZ250, optimized for the web (meshopt geometry + 2K WebP PBR textures).",
+    hotspots: [],
+  },
+
   // Keeway RKZ 200 — generated from ALEKHLAS MOTORS reference photography
   // (image-to-3d, black/red streetfighter finish), simplified to ~55k triangles and
   // optimized for the web (meshopt geometry + 2K WebP PBR textures, ~1.7 MB). Baked
