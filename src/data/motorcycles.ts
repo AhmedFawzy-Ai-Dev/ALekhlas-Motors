@@ -7,7 +7,7 @@ import type { AngleView, ColorOption, Motorcycle } from "@/types";
  * cards, calculator, and storytelling components work for any brand/model.
  */
 
-const STD_ANGLES: AngleView[] = [
+export const STD_ANGLES: AngleView[] = [
   { id: "front", label: { en: "Front 3/4", ar: "أمامي ٣/٤" } },
   { id: "side", label: { en: "Side Profile", ar: "جانبي" } },
   { id: "rear", label: { en: "Rear 3/4", ar: "خلفي ٣/٤" } },
@@ -37,7 +37,7 @@ const C = {
   slateGrey: { id: "slate-grey", name: { en: "Slate Grey", ar: "رمادي" }, hex: "#5B6B82" },
   electricBlue: { id: "electric-blue", name: { en: "Electric Blue", ar: "أزرق كهربائي" }, hex: "#009FE3" },
   pearlWhite: { id: "pearl-white", name: { en: "Pearl White", ar: "أبيض لؤلؤي" }, hex: "#FFFFFF", border: true },
-  racingRed: { id: "racing-red", name: { en: "Rosso Corsa", ar: "أحمر سباق" }, hex: "#C8102E" },
+  skyBlue: { id: "sky-blue", name: { en: "Sky Blue", ar: "أزرق سماوي" }, hex: "#4EC3E8" },
 } satisfies Record<string, ColorOption>;
 
 function engineGroup(displacement: string, cooling: string, transmission: string) {
@@ -385,7 +385,7 @@ export const motorcycles: Motorcycle[] = [
       en: "Italian-styled 250 naked built for confident urban riding.",
       ar: "ناكد ٢٥٠ بتصميم إيطالي لقيادة واثقة في المدينة.",
     },
-    colors: [C.racingRed, C.matteBlack],
+    colors: [C.skyBlue, C.matteBlack],
     angles: STD_ANGLES,
     hotspots: [
       { id: "led", x: 26, y: 33, icon: "Lightbulb", title: { en: "Full LED Lighting", ar: "إضاءة LED كاملة" }, detail: { en: "Full-LED headlamp signature (Placeholder spec).", ar: "بصمة إضاءة LED كاملة (مواصفة مبدئية)." } },

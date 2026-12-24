@@ -38,6 +38,16 @@ export interface ModelAssetEntry {
  * },
  */
 export const productManifest: Record<string, ModelAssetEntry> = {
+  // Morbidelli NZ250 — official studio side profile (Sky Blue), white-background
+  // catalog photography shown full-frame (object-cover).
+  "morbidelli/morbidelli-nz250": {
+    defaultColor: "sky-blue",
+    defaultAngle: "side",
+    images: {
+      "morbidelli/morbidelli-nz250/sky-blue/side": "/products/morbidelli/morbidelli-nz250/sky-blue/side.webp",
+    },
+  },
+
   // Keeway Superlight 200 — authentic official studio photography (matte black),
   // showing the real chrome, badges, engine and exhaust detail. Angle ids match the
   // model's custom angle list in motorcycles.ts.

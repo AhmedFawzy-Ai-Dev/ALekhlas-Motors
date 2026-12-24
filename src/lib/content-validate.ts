@@ -18,6 +18,7 @@ import type {
   StoryChapter,
 } from "@/types";
 import type { SiteSettings } from "./content";
+import { STD_ANGLES } from "@/data/motorcycles";
 
 export const STOCK_STATUSES: readonly StockStatus[] = ["in-stock", "limited", "new-arrival", "sold-out"];
 
@@ -202,7 +203,10 @@ export function buildMotorcycle(raw: Record<string, unknown>, refs: Refs, existi
     releasedAt: new Date().toISOString().slice(0, 10),
     tagline: loc(raw.tagline, 200),
     colors: Array.isArray(raw.colors) && raw.colors.length ? sanitizeColors(raw.colors) : [],
-    angles: [],
+    // Give admin-created models the standard gallery angles so their photo gallery
+    // works and the admin can upload a photo per angle (the upload route validates
+    // the angle id against the model's angles).
+    angles: STD_ANGLES,
     hotspots: [],
     specGroups: Array.isArray(raw.specGroups) ? sanitizeSpecGroups(raw.specGroups) : [],
     story: [],
